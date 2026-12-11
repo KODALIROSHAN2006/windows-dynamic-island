@@ -69,4 +69,24 @@ The OBS acceptance test takes the official OBS Studio 32.2.2 Windows x64 ZIP as 
 .\.venv\Scripts\python.exe tests\verify_obs.py "$env:USERPROFILE\Downloads\OBS-Studio-32.2.2-Windows-x64.zip"
 ```
 
+## Distribution builds
+
+Use Windows x64, the constrained virtual environment above and Inno Setup 6. Close the running workspace copy before building. From the project root, run:
+
+```powershell
+.\package.ps1 -Compiler "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+Get-Content .\dist\SHA256SUMS.txt
+```
+
+Pass the actual compiler path if Inno Setup was installed system-wide. The script produces the standalone executable, versioned installer and portable ZIP in `dist`. Compare a downloaded file's SHA-256 with the release checksum using `Get-FileHash .\filename.exe`. The build instructions reproduce the packaging procedure; binary identity across machines has not been verified.
+
+## Troubleshooting
+
+- **The island disappears in a game or presentation.** Leave fullscreen, open Settings and review **Hide in fullscreen**.
+- **Weather has the wrong city.** In Weather, click the current location, type a city name and select a suggestion. Manual selection works without Windows location permission.
+- **Recording controls say “Waiting for OBS Studio.”** Open the OBS WebSocket server settings under Tools and enable the local server.
+- **Screen QR finds nothing.** Enlarge the code and try **Select area**. Capture and decoder exceptions are written to `%TEMP%\DynamicIslandPython.log`.
+
+Read the [changelog](CHANGELOG.md), [contribution guide](CONTRIBUTING.md) and [distribution credits](CREDITS.md) for release scope, verification expectations and licensing.
+
 **Résumé bullet** — Ported a C# Windows desktop overlay to Python and PySide6, integrated native media and audio services, and tested English city autocomplete against delayed responses and application restarts.

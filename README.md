@@ -1,0 +1,72 @@
+# Dynamic Island for Windows · Python edition
+
+A top-center Windows overlay that expands into a clock, media player, timer or OBS recording controller. Right-click the pill to open the file shelf, scan an on-screen QR code, check the weather or change its appearance. This is an English-localized Python port of mihailkotovski’s DynamicIsland 1.28.0. [Original project](https://github.com/mihailkotovski/DynamicIsland) · [Credits and license findings](CREDITS.md)
+
+## Run on Windows
+
+![Expanded Python player with demo artwork, synchronized lyrics, seek bar and playback controls](player-preview.png)
+
+![Python 3.13](https://img.shields.io/badge/Python-3.13-blue) ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
+
+### Try the island
+
+The installer places the app in your Windows user profile and adds **Dynamic Island** to Start. The portable ZIP can be extracted into a folder of your choice. Double-click **DynamicIslandPython.exe** there. Both editions save preferences under your Windows account.
+
+![Clicking the live island to expand and collapse the clock](docs/images/expand-collapse.gif)
+
+| Right-click the island | Open Settings | Open Appearance |
+| --- | --- | --- |
+| ![Live menu](docs/images/menu.png) | ![Live settings panel](docs/images/settings.png) | ![Live appearance controls](docs/images/look.png) |
+| Choose a timer, recording controller, file shelf, weather or QR capture. | Toggle lyrics, app volume, notifications, fullscreen hiding and sign-in startup. | Adjust size and top gap, preview player backgrounds, or choose an accent. |
+
+Open `dist\DynamicIslandPython.exe` to use the packaged application. To run from source, open PowerShell in this directory with **64-bit Python 3.13** installed.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints-win64.txt
+.\.venv\Scripts\python.exe main.py
+```
+
+Click or pull down to expand. Click the background to collapse. Scroll over the pill to adjust volume, swipe sideways to skip tracks, and use Ctrl+wheel to switch media sessions. Middle-click hides the island for five seconds. To exit, right-click and choose **Quit island**.
+
+## Demonstrate and build
+
+```powershell
+.\.venv\Scripts\python.exe main.py --view MediaBig
+.\.venv\Scripts\python.exe main.py --timer 15
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe tests\verify_location.py
+.\.venv\Scripts\python.exe build.py
+$check = Start-Process .\dist\DynamicIslandPython.exe -ArgumentList '--smoke-test' -PassThru -Wait
+$check.ExitCode
+.\.venv\Scripts\python.exe tests\verify_executable.py
+```
+
+Run each demo separately. The first shows sample artwork and synchronized lines offline. The second starts a real countdown when the normal application is closed. The unit and Qt interaction tests work offline. The two-process location check contacts Open-Meteo. The packaged smoke test returns zero on success. Close any running normal instance before running the final executable test. It opens and closes a visible island with a temporary profile. Build output is a single x64 executable containing the interpreter, Qt, Windows bindings and city index.
+
+## Implementation
+
+- **Overlay and interaction.** PySide6 paints the pill, artwork, spectrum, lyrics, settings and activity bubbles on a frameless window. Drawing and pointer hit testing use the same logical coordinates. Separate spring calculations animate width and height. The city picker uses a real Qt text field.
+- **Windows services.** WinRT reads media sessions, location and connectivity. Core Audio controls volume, WASAPI loopback feeds the spectrum, and a local OBS WebSocket connection controls recording. File drops carry shell URLs. QR scanning decodes a screen or selected region locally.
+- **English locations.** A bundled GeoNames index supplies suggestions from the first letter. Open-Meteo adds localized place and region fields for longer input. A revision number prevents a delayed reply from replacing a newer list. Selecting a city saves its displayed name, region, provider ID and coordinates. Media titles, lyrics, filenames and the text being typed keep their original spelling.
+- **Storage and updates.** Preferences and shelf paths use atomic JSON writes under `%LOCALAPPDATA%\DynamicIslandPython\preferences.json`. Startup uses a dedicated per-user Run entry. A maintainer can set `ISLAND_RELEASE_REPO` to the Python port’s GitHub repository to enable release checks. Updates require a versioned release with a `DynamicIslandPython.exe` asset and SHA-256 digest.
+
+The full mode inventory, verification results and remaining fidelity differences are in the [parity checklist](PARITY.md).
+
+For native integration checks, run the following commands from the project directory. The QR test temporarily covers the connected displays with test cards. The spectrum test plays a quiet, one-second tone. The updater test uses disposable executable copies and a local release fixture.
+
+```powershell
+.\.venv\Scripts\python.exe tests\verify_screen_qr.py
+.\.venv\Scripts\python.exe tests\verify_spectrum.py
+.\.venv\Scripts\python.exe tests\verify_update.py
+```
+
+To verify the standalone build, close the running island and run 	ests\verify_packaged_pages.py with the project interpreter. It clicks through Menu, Settings and Appearance, scans a QR card, checks the copied payload, then restores the clipboard. Diagnostic tracebacks for capture or decoding failures are written to %TEMP%\DynamicIslandPython.log.
+
+The OBS acceptance test takes the official OBS Studio 32.2.2 Windows x64 ZIP as its argument, verifies its digest, and runs a temporary portable instance with a synthetic color scene. [OBS 32.2.2 release](https://github.com/obsproject/obs-studio/releases/tag/32.2.2)
+
+```powershell
+.\.venv\Scripts\python.exe tests\verify_obs.py "$env:USERPROFILE\Downloads\OBS-Studio-32.2.2-Windows-x64.zip"
+```
+
+**Résumé bullet** — Ported a C# Windows desktop overlay to Python and PySide6, integrated native media and audio services, and tested English city autocomplete against delayed responses and application restarts.

@@ -26,7 +26,7 @@ def parse_lrc(raw):
 def ask(url, params, site="", body=None, token=""):
     if params:
         url += "?" + urlencode(params)
-    headers = {"User-Agent": "DynamicIslandPython/1.0", "Accept": "application/json"}
+    headers = {"User-Agent": "DynamicIslandPython/1.1", "Accept": "application/json"}
     if site:
         headers["Referer"] = site
     if token:

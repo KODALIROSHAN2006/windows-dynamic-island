@@ -49,7 +49,6 @@ SIZES = {
     "Idle": (118, 34),
     "Media": (210, 34),
     "Timer": (132, 34),
-    "Record": (132, 34),
     "Volume": (250, 34),
     "Charge": (230, 34),
     "Headset": (320, 64),
@@ -60,9 +59,7 @@ SIZES = {
     "IdleBig": (320, 124),
     "TimerBig": (330, 92),
     "TimerSet": (300, 190),
-    "RecordBig": (340, 92),
-    "RecordSet": (320, 92),
-    "Menu": (300, 368),
+    "Menu": (312, 340),
     "Settings": (320, 374),
     "Look": (352, 430),
     "Shelf": (380, 136),
@@ -73,7 +70,7 @@ SIZES = {
     "Lyrics": (352, 312),
     "Loading": (118, 34),
 }
-COMPACT = set(list(SIZES)[:10]) | {"Loading"}
+COMPACT = set(list(SIZES)[:9]) | {"Loading"}
 
 
 class Island(QWidget):
@@ -145,8 +142,6 @@ class Island(QWidget):
         self.audio = {}
         self.system = {}
         self.headset = None
-        self.obs = {}
-        self.obs_service = windows.Obs()
         self.media_service = windows.Media()
         self.media = {}
         self.media_queue = []
@@ -156,7 +151,7 @@ class Island(QWidget):
         self.art_changed = 0
         self.skip_direction = 1
         self.skip_at = 0
-        self.glass_handle = None
+        self.frame_handle = None
         self.scrubbing = False
         self.seek_preview = None
         self.lean = 0
@@ -205,10 +200,6 @@ class Island(QWidget):
     def timer_page(self):
         return "TimerBig" if self.timer.total else "TimerSet"
 
-    @property
-    def record_page(self):
-        return "RecordBig" if self.obs.get("active") else "RecordSet"
-
     def accent(self):
         return (
             views.COLORS.get(self.pref.accent, self.art_color)
@@ -229,7 +220,7 @@ class Island(QWidget):
         if self.view == "Update" and self.release.get("tag_name"):
             h = 216
         if self.view == "Look":
-            h = 137 + 34 * len(views.LOOK) + (61 if self.look_tiles else 0) + 76
+            h = 102 + 34 * len(views.LOOK) + (61 if self.look_tiles else 0) + 76
         return w, h
 
     def target_size(self):
@@ -245,10 +236,8 @@ class Island(QWidget):
         if self.view not in COMPACT:
             return []
         parts = []
-        if self.obs.get("active") and self.view != "Record":
-            parts.append(("● " + duration(self.obs["seconds"]), "RecordBig", 76))
         if self.timer.total and self.view != "Timer":
-            parts.append(("◴ " + duration(self.timer.remaining), "TimerBig", 76))
+            parts.append((duration(self.timer.remaining), "TimerBig", 82))
         if self.pref.shelf:
             parts.append(("▱ " + str(len(self.pref.shelf)), "Shelf", 52))
         return parts
@@ -454,8 +443,6 @@ class Island(QWidget):
             view = "Loading"
         elif self.media_active():
             view = "Media"
-        elif self.obs.get("active"):
-            view = "Record"
         elif self.timer.total:
             view = "Timer"
         else:
@@ -481,8 +468,6 @@ class Island(QWidget):
             self.go(
                 "MediaBig"
                 if self.media_active()
-                else "RecordBig"
-                if self.obs.get("active")
                 else "TimerBig"
                 if self.timer.total
                 else "IdleBig"
@@ -624,10 +609,10 @@ class Island(QWidget):
             (1.0 if self.media.get("playing") else 0.82) - self.cover_scale
         ) * min(1, dt * 12)
         if self.services:
-            handle = (int(self.winId()), self.pref.glass)
-            if handle != self.glass_handle:
-                windows.blur_behind(*handle)
-                self.glass_handle = handle
+            handle = int(self.winId())
+            if handle != self.frame_handle:
+                windows.disable_frame(handle)
+                self.frame_handle = handle
         kw, dw, kh, dh = (330, 22, 220, 22) if self.growing else (260, 27, 400, 33)
         while dt > 0:
             step = min(dt, 1 / 240)
@@ -672,7 +657,7 @@ class Island(QWidget):
             self.busy.discard(key)
             done(result, error)
 
-        self.jobs.submit(work, deliver)
+        self.jobs.submit(work, deliver, audio=key == "audio")
 
     def due(self, key, seconds):
         if self.now < self.next_poll.get(key, 0) or key in self.busy:
@@ -687,7 +672,7 @@ class Island(QWidget):
                 and not self.capture
                 and windows.fullscreen(int(self.winId()))
             )
-        if self.due("audio", 0.7):
+        if self.due("audio", 0.2):
             self.job("audio", windows.audio_state, self.on_audio)
         if self.due("system", 3):
             self.job("system", windows.status, self.on_system)
@@ -698,8 +683,6 @@ class Island(QWidget):
                 lambda: asyncio.run(windows.headset(device)),
                 lambda r, e: self.on_headset(device, r, e),
             )
-        if self.due("obs", 1 if self.obs.get("available") else 8):
-            self.job("obs", self.obs_service.run, self.on_obs)
         if self.media_queue and "media" not in self.busy:
             action, arg = self.media_queue.pop(0)
             self.read_media(action, arg)
@@ -777,29 +760,6 @@ class Island(QWidget):
                 data[0],
                 ("Low battery" if data[1] <= 20 else "Connected") + f"  ·  {data[1]}%",
                 view="Headset",
-            )
-
-    def obs_action(self, action):
-        if "obs-action" in self.busy:
-            return
-
-        def done(r, e):
-            if e:
-                self.alert("OBS command failed", "Check the OBS WebSocket settings.")
-            else:
-                self.go(None)
-                self.on_obs(r, e)
-
-        self.job("obs-action", lambda: self.obs_service.run(action), done)
-
-    def on_obs(self, data, error):
-        self.obs = data or {}
-        if self.panel in ("RecordSet", "RecordBig"):
-            self.panel = self.record_page
-        if self.obs.get("saved"):
-            path = Path(self.obs["saved"])
-            self.notify(
-                "Recording saved", path.name, lambda: self.open_file(str(path.parent))
             )
 
     def media_action(self, action, arg=None):
@@ -963,7 +923,7 @@ class Island(QWidget):
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         p.fillPath(
             self.outline,
-            QColor(12, 12, 15, 175) if self.pref.glass else QColor("#050506"),
+            QColor("#000000"),
         )
         p.scale(self.sx, self.sy)
         w, h = self.target_size()
@@ -1008,10 +968,13 @@ class Island(QWidget):
                 r = QRectF(x, 0, width * scale, 34 * scale)
                 if parts and self.bubble_split >= 0.75:
                     self.bubble_hits.append((r.intersected(self.bubble_rect), page))
+                inset = 20 if page == "TimerBig" else 0
+                if inset:
+                    c.timer_icon(x + 15 * scale, 17 * scale, AMBER, scale * 0.85)
                 c.text(
-                    x,
+                    x + inset * scale,
                     0,
-                    width * scale,
+                    (width - inset) * scale,
                     34 * scale,
                     label,
                     round(13 * scale),
@@ -1145,15 +1108,26 @@ class Island(QWidget):
                 if self.panel == "MediaBig" and self.pref.app_volume
                 else ""
             )
-            self.jobs.submit(
-                lambda: windows.adjust_volume(step * 0.02, source), self.volume_changed
-            )
+            self.set_volume(step * 0.02, source)
 
-    def volume_changed(self, level, error):
-        if error:
-            self.alert("Volume control unavailable")
-        else:
+    def set_volume(self, step=None, source=""):
+        def adjust():
+            level = windows.adjust_volume(step, source)
+            return level, windows.audio_state()
+
+        def done(result, error):
+            if error:
+                logging.error("Core Audio adjustment failed", exc_info=error)
+                self.alert(
+                    "Volume control unavailable", "Check the Windows output device."
+                )
+                return
+            level, state = result
+            self.on_audio(state, None)
             self.volume_hint = (self.now + 1.6, level)
+            self.update()
+
+        self.jobs.submit(adjust, done, audio=True)
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Escape:
@@ -1170,6 +1144,7 @@ class Island(QWidget):
     def closeEvent(self, event):
         self.frame.stop()
         self.jobs.closing = True
+        self.jobs.audio.shutdown(wait=False, cancel_futures=True)
         self.spectrum_stop.set()
         self.cursor_lyric.close()
         self.debounce.stop()

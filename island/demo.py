@@ -20,14 +20,6 @@ def configure(island, view, headset=70, gadget="Headphones"):
     )
     u.audio = dict(device=gadget, volume=46, muted=False)
     u.headset = (gadget, headset)
-    u.obs = dict(
-        available=True,
-        active=view in ("Record", "RecordBig"),
-        seconds=92,
-        size=16 * 1048576,
-        scene="Desktop",
-        paused=False,
-    )
     u.lines = [
         (65, "Streetlights along the river"),
         (73, "The city rolls quietly by"),
@@ -68,9 +60,7 @@ def configure(island, view, headset=70, gadget="Headphones"):
         "Headset": (gadget, f"Connected  ·  {headset}%", None),
         "Charge": ("Charging   85%", "", None),
         "Focus": ("☾   Do Not Disturb on", "", None),
-    }.get(view, ("Recording saved", "Demo recording.mp4", None))
-    if view == "RecordSet":
-        u.obs["active"] = False
+    }.get(view, ("Timer ready", "5 minutes", None))
     if view == "Place":
         u.go("Place")
     else:

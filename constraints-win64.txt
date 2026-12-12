@@ -3,7 +3,6 @@ altgraph==0.17.5
 comtypes==1.5.0
 geonamescache==3.0.2
 numpy==2.5.5
-obsws-python==1.8.1
 packaging==26.4
 pefile==2024.8.26
 pillow==13.0.0
@@ -17,7 +16,6 @@ pywin32-ctypes==0.2.3
 setuptools==84.2.1
 shiboken6==6.12.1
 typing-extensions==4.16.0
-websocket-client==1.9.2
 winrt-runtime==3.2.1
 winrt-Windows.Devices.Enumeration==3.2.1
 winrt-Windows.Devices.Geolocation==3.2.1

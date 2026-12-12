@@ -326,14 +326,6 @@ class OverlayTests(unittest.TestCase):
             position=25,
         )
         self.u.lines = [(0, "First"), (20, "Second"), (40, "Third")]
-        self.u.obs = dict(
-            available=True,
-            active=True,
-            size=1200,
-            seconds=30,
-            paused=False,
-            scene="Scene",
-        )
         self.u.timer.start(90)
         self.u.report = {
             "current": {
@@ -404,11 +396,10 @@ class OverlayTests(unittest.TestCase):
             self.assertEqual(shape.contains(between), connected)
         self.u.timer.start(300)
         self.u.media = {"title": "Live session", "playing": True}
-        self.u.obs = {"active": True, "seconds": 12}
         self.u.resolve()
         self.assertEqual(self.u.view, "Media")
         self.assertEqual(
-            [p[1] for p in self.u.bubble_parts()], ["RecordBig", "TimerBig"]
+            [p[1] for p in self.u.bubble_parts()], ["TimerBig"]
         )
         self.u.on_audio(dict(device="USB", volume=30, muted=False), None)
         self.u.on_audio(dict(device="USB", volume=40, muted=False), None)

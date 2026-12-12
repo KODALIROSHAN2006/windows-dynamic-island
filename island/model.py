@@ -38,7 +38,6 @@ class Preferences:
     )
     scale: int = 100
     gap: int = 8
-    glass: bool = False
     bars: str = "Bars"
     seek: str = "Lyrics"
     seek_hover: str = "Magnifier"

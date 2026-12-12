@@ -2,6 +2,7 @@ import ctypes
 import logging
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from PySide6.QtCore import QObject, Signal
 
 
@@ -13,12 +14,13 @@ class Workers(QObject):
     def __init__(self):
         super().__init__()
         self.closing = False
+        self.audio = ThreadPoolExecutor(max_workers=1, thread_name_prefix="CoreAudio")
 
-    def submit(self, func, on_done):
+    def submit(self, func, on_done, *, audio=False):
         def run():
             result = error = None
             initialized = (
-                ctypes.windll.ole32.CoInitializeEx(None, 0) in (0, 1)
+                ctypes.windll.ole32.CoInitializeEx(None, 2 if audio else 0) in (0, 1)
                 if sys.platform == "win32"
                 else False
             )
@@ -36,4 +38,7 @@ class Workers(QObject):
                 except RuntimeError:
                     pass
 
-        threading.Thread(target=run, daemon=True).start()
+        if audio:
+            self.audio.submit(run)
+        else:
+            threading.Thread(target=run, daemon=True).start()

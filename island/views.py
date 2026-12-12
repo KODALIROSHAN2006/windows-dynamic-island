@@ -20,8 +20,6 @@ def draw(u, c):
         timer(u, c)
     elif name in ("Media", "Toast", "MediaBig"):
         player(u, c)
-    elif name in ("Record", "RecordSet", "RecordBig"):
-        record(u, c)
     elif name == "Menu":
         menu(u, c)
     elif name == "Settings":
@@ -55,7 +53,10 @@ def clock(u, c):
     date = QLocale(QLocale.English).toString(QDate.currentDate(), "dddd, d MMMM")
     c.text(23, 78, 211, 23, date + ("   ☾" if u.system.get("focus") else ""), 13, DIM)
     level = "Muted" if u.audio.get("muted") else str(u.audio.get("volume", "–")) + "%"
-    c.text(220, 27, 81, 22, "◖  " + level, 13, WHITE, True, "right")
+    muted = u.audio.get("muted", False)
+    c.speaker(220, 38, u.audio.get("volume", 0), muted)
+    c.text(242, 27, 59, 22, level, 13, WHITE, True, "right")
+    c.hit(215, 22, 91, 30, "Unmute" if muted else "Mute", u.set_volume)
     if u.headset:
         c.text(
             209, 51, 92, 21, "♧  " + str(u.headset[1]) + "%", 12, DIM, False, "right"
@@ -76,10 +77,9 @@ def menu(u, c):
         (
             "Timer",
             u.timer_page,
-            "◴",
+            "timer",
             duration(u.timer.remaining) if u.timer.total else "›",
         ),
-        ("OBS recording", u.record_page, "⦿", "●" if u.obs.get("active") else "›"),
         ("File shelf", "Shelf", "▱", str(len(u.pref.shelf)) if u.pref.shelf else "›"),
     ]
     if u.pref.weather:
@@ -92,7 +92,7 @@ def menu(u, c):
     ]
     for i, (label, target, icon, value) in enumerate(items):
         c.row(
-            31 + i * 40,
+            44 + i * 40,
             label,
             lambda dest=target: u.go(dest) if dest else u.close(),
             value,
@@ -207,14 +207,7 @@ def appearance(u, c):
         c.box(xx - 6, y + 10, 12, 12, WHITE, 6)
         c.text(249, y, c.w - 272, 32, str(value) + suffix, 14, DIM, False, "right")
         c.hit(x - 10, y, w + 20, 32, label, lambda k=key: u.set_slider(k))
-    c.row(
-        102,
-        "Frosted glass",
-        lambda: u.change("glass", not u.pref.glass),
-        u.pref.glass,
-        height=34,
-    )
-    y = 137
+    y = 102
     for key, label, values in LOOK:
         tiles = key in ("background", "transition", "hover")
         choose = (
@@ -316,6 +309,7 @@ def timer(u, c):
             ink="#201001",
         )
     elif u.view == "Timer":
+        c.timer_icon(25, 17, color, 0.62)
         c.ring(
             16 - pulse,
             8 - pulse,
@@ -360,69 +354,6 @@ def timer(u, c):
             True,
             "right",
         )
-
-
-def record(u, c):
-    active = u.obs.get("active", False)
-    paused = u.obs.get("paused", False)
-    ink = AMBER if paused else RED
-    elapsed = duration(u.obs.get("seconds", 0))
-    if u.view == "Record":
-        c.text(15, 0, 104, 34, "●     " + elapsed, 17, ink, True, "center")
-    elif active:
-        c.button(
-            14,
-            27,
-            40,
-            40,
-            "■",
-            lambda: u.obs_action("stop"),
-            tip="Stop recording",
-            ink=ink,
-        )
-        c.button(
-            60,
-            27,
-            40,
-            40,
-            "▶" if paused else "Ⅱ",
-            lambda: u.obs_action("resume" if paused else "pause"),
-            tip="Pause or resume recording",
-            ink=ink,
-        )
-        c.text(
-            105, 9, 212, 23, u.obs.get("scene", "Recording"), 12, DIM, False, "right"
-        )
-        c.text(111, 30, 206, 39, elapsed, 30, ink, True, "right")
-        c.text(
-            109,
-            66,
-            207,
-            18,
-            f"{u.obs.get('size', 0) / 1048576:.1f} MB",
-            11,
-            DIM,
-            False,
-            "right",
-        )
-    else:
-        c.header("OBS recording")
-        if u.obs.get("available"):
-            c.button(
-                18,
-                36,
-                c.w - 36,
-                38,
-                "Start recording",
-                lambda: u.obs_action("start"),
-                color=RED,
-                ink="#1b0000",
-            )
-        else:
-            c.text(20, 29, c.w - 40, 23, "Waiting for OBS Studio", 16, WHITE, True)
-            c.text(
-                20, 54, c.w - 40, 20, "Enable its WebSocket server in Tools.", 12, DIM
-            )
 
 
 def player(u, c):
@@ -628,6 +559,7 @@ def notice(u, c):
     title, detail = u.message[:2]
     if u.view == "Volume":
         pct = u.audio.get("volume", 0)
+        c.hit(5, 0, 38, 34, "Toggle mute", u.set_volume)
         c.speaker(16, 17, pct, u.audio.get("muted", False))
         c.box(46, 14, 147, 6, "#38383b", 3)
         c.box(46, 14, 147 * pct / 100 if not u.audio.get("muted") else 0, 6, WHITE, 3)
@@ -687,9 +619,11 @@ def notice(u, c):
             "center",
         )
     else:
-        symbol = "◴" if u.ringing else "♧" if u.view == "Headset" else "●"
         ink = RED if u.ringing else BLUE
         c.box(14, 12, 40, 40, "#202127", 14)
-        c.text(14, 12, 40, 40, symbol, 22, ink, True, "center")
+        if u.ringing:
+            c.timer_icon(34, 32, ink, 1.35)
+        else:
+            c.text(14, 12, 40, 40, "●", 22, ink, True, "center")
         c.text(66, 8, c.w - 84, 26, title, 16, WHITE, True)
         c.text(66, 34, c.w - 84, 21, detail, 12, DIM)

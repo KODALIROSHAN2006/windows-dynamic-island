@@ -2,7 +2,6 @@ PySide6-Essentials>=6.8,<7
 geonamescache>=3,<4
 pycaw>=20251023
 psutil>=6,<8
-obsws-python>=1.8,<2
 zxing-cpp>=2.3,<4
 Pillow>=11
 numpy>=2.1,<3

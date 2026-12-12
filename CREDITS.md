@@ -2,8 +2,6 @@
 
 The MIT license in this directory covers the original contributions to this Python edition. Third-party software, data and assets retain their own licensing terms.
 
-The Windows distribution bundles obsws-python 1.8.1 for OBS recording controls. Its package declares GPL-3.0-only. Distribution of the combined application must account for GPLv3, including the corresponding-source requirements. The GPL text is supplied in COPYING-GPL-3.0.txt. The MIT grant for the separately authored Python code remains available. [obsws-python project](https://github.com/aatikturk/obsws-python) · [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html)
-
 The behavior and visual reference is **DynamicIsland 1.28.0** by **mihailkotovski**, distributed as a Windows WPF application. This project is an independent Python port with English localization. Credit for the original interaction design belongs to the upstream project. [Original project](https://github.com/mihailkotovski/DynamicIsland)
 
 The two supplied source archives contain no project-wide LICENSE, COPYING file, or code-license grant in their README or project file. Their availability alone does not establish redistribution terms for the original source. This project uses newly authored Python code and system typography. The upstream binary, XAML, C#, screenshots, SF Pro fonts, SF Symbols outlines and rendered device sprites are excluded.

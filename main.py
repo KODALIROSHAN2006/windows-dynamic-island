@@ -58,7 +58,6 @@ def main():
             "numpy",
             "zxingcpp",
             "pyaudiowpatch",
-            "obsws_python",
             "pycaw.pycaw",
             "winrt.windows.media.control",
             "winrt.windows.devices.geolocation",

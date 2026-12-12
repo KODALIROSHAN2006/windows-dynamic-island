@@ -14,7 +14,7 @@ def fetch(url, params=None):
     if params:
         url += "?" + urlencode(params)
     req = Request(
-        url, headers={"User-Agent": "DynamicIslandPython/1.0", "Accept-Language": "en"}
+        url, headers={"User-Agent": "DynamicIslandPython/1.1", "Accept-Language": "en"}
     )
     with urlopen(req, timeout=8) as response:
         return json.load(response)
@@ -145,7 +145,7 @@ async def windows_position():
     from winrt.windows.devices.geolocation import Geolocator, GeolocationAccessStatus
 
     locator = Geolocator()
-    if await locator.request_access_async() != GeolocationAccessStatus.ALLOWED:
+    if await Geolocator.request_access_async() != GeolocationAccessStatus.ALLOWED:
         raise PermissionError
     position = (
         await asyncio.wait_for(locator.get_geoposition_async(), 20)

@@ -4,16 +4,14 @@ import ctypes as ct
 from ctypes import wintypes as wt
 from datetime import datetime, timezone
 from functools import lru_cache
-import json
-import os
 from pathlib import Path
 import subprocess
 import sys
-import threading
 import time
 import winreg
 
 import psutil
+from pycaw.pycaw import AudioUtilities
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "DynamicIslandPython"
@@ -125,7 +123,6 @@ def status():
 
 
 def audio_state():
-    from pycaw.pycaw import AudioUtilities
 
     device = AudioUtilities.GetSpeakers()
     volume = device.EndpointVolume
@@ -141,7 +138,9 @@ def source_target(source):
     from comtypes.client import CreateObject
 
     try:
-        apps = CreateObject("Shell.Application", dynamic=True).NameSpace("shell:AppsFolder")
+        apps = CreateObject("Shell.Application", dynamic=True).NameSpace(
+            "shell:AppsFolder"
+        )
         entry = apps.ParseName(source)
         return str(entry.ExtendedProperty("System.Link.TargetParsingPath") or "")
     except (OSError, AttributeError):
@@ -153,7 +152,10 @@ def source_owns_process(source, proc):
         return False
     try:
         executable = proc.exe().casefold()
-        if Path(executable).name == source.casefold() or executable == source.casefold():
+        if (
+            Path(executable).name == source.casefold()
+            or executable == source.casefold()
+        ):
             return True
         target = source_target(source)
         if target and target.casefold() == executable:
@@ -165,7 +167,9 @@ def source_owns_process(source, proc):
             try:
                 app_id = ct.create_unicode_buffer(1024)
                 size = wt.UINT(len(app_id))
-                status = kernel.GetApplicationUserModelId(wt.HANDLE(handle), ct.byref(size), app_id)
+                status = kernel.GetApplicationUserModelId(
+                    wt.HANDLE(handle), ct.byref(size), app_id
+                )
                 return status == 0 and app_id.value.casefold() == source.casefold()
             finally:
                 kernel.CloseHandle(wt.HANDLE(handle))
@@ -174,18 +178,26 @@ def source_owns_process(source, proc):
     return False
 
 
-def adjust_volume(step, source=""):
-    from pycaw.pycaw import AudioUtilities
+def adjust_volume(step=None, source=""):
 
     if source:
         for session in AudioUtilities.GetAllSessions():
-            proc = session.Process
+            try:
+                proc = session.Process
+            except (psutil.Error, OSError):
+                continue
             if source_owns_process(source, proc):
                 volume = session.SimpleAudioVolume
                 level = min(1, max(0, volume.GetMasterVolume() + step))
                 volume.SetMasterVolume(level, None)
+                if level > 0:
+                    volume.SetMute(0, None)
                 return round(level * 100)
-    endpoint = AudioUtilities.GetSpeakers().EndpointVolume
+    device = AudioUtilities.GetSpeakers()
+    endpoint = device.EndpointVolume
+    if step is None:
+        endpoint.SetMute(int(not endpoint.GetMute()), None)
+        return round(endpoint.GetMasterVolumeLevelScalar() * 100)
     level = min(1, max(0, endpoint.GetMasterVolumeLevelScalar() + step))
     endpoint.SetMasterVolumeLevelScalar(level, None)
     if level > 0:
@@ -309,8 +321,12 @@ def open_source(source, title=""):
     def visit(hwnd, _):
         nonlocal found
         hwnd = wt.HWND(hwnd)
-        if (user.IsWindowVisible(hwnd) and not user.GetWindow(hwnd, 4)
-                and not user.GetWindowLongW(hwnd, -20) & 0x80 and user.GetWindowTextLengthW(hwnd)):
+        if (
+            user.IsWindowVisible(hwnd)
+            and not user.GetWindow(hwnd, 4)
+            and not user.GetWindowLongW(hwnd, -20) & 0x80
+            and user.GetWindowTextLengthW(hwnd)
+        ):
             pid = wt.DWORD()
             user.GetWindowThreadProcessId(hwnd, ct.byref(pid))
             try:
@@ -334,83 +350,6 @@ def open_source(source, title=""):
         if user.IsIconic(found):
             user.ShowWindow(found, 9)
         user.SetForegroundWindow(found)
-
-
-class Obs:
-    def __init__(self):
-        self.client = None
-        self.events = None
-        self.saved_path = ""
-        self.reported_path = ""
-        self.lock = threading.Lock()
-
-    def on_record_state_changed(self, event):
-        if getattr(event, "output_state", "") == "OBS_WEBSOCKET_OUTPUT_STOPPED":
-            self.saved_path = getattr(event, "output_path", "")
-
-    def run(self, action="read"):
-        import obsws_python as obs
-
-        config = (
-            Path(os.environ["APPDATA"])
-            / "obs-studio/plugin_config/obs-websocket/config.json"
-        )
-        with self.lock:
-            try:
-                if self.client is None:
-                    data = json.loads(config.read_text(encoding="utf-8-sig"))
-                    if not data.get("server_enabled", True):
-                        return {}
-                    options = dict(
-                        host="127.0.0.1",
-                        port=data.get("server_port", 4455),
-                        password=data.get("server_password", "")
-                        if data.get("auth_required")
-                        else "",
-                        timeout=2,
-                    )
-                    self.client = obs.ReqClient(**options)
-                    self.events = obs.EventClient(**options)
-                    self.events.callback.register(self.on_record_state_changed)
-                saved = self.saved_path
-                if action != "read":
-                    reply = getattr(self.client, action + "_record")()
-                    saved = getattr(reply, "output_path", None) or saved
-                if saved and saved != self.reported_path:
-                    self.reported_path = saved
-                else:
-                    saved = None
-                rec = self.client.get_record_status()
-                scene = (
-                    self.client.get_current_program_scene().current_program_scene_name
-                    if rec.output_active
-                    else ""
-                )
-                return dict(
-                    available=True,
-                    active=rec.output_active,
-                    paused=rec.output_paused,
-                    size=rec.output_bytes,
-                    seconds=rec.output_duration / 1000,
-                    scene=scene,
-                    saved=saved,
-                )
-            except Exception:
-                if self.client is not None:
-                    try:
-                        self.client.disconnect()
-                    except Exception:
-                        pass
-                self.client = None
-                if self.events is not None:
-                    try:
-                        self.events.disconnect()
-                    except OSError:
-                        pass
-                    self.events = None
-                if action != "read":
-                    raise
-                return {}
 
 
 def spectrum(stop, emit):
@@ -449,33 +388,12 @@ def spectrum(stop, emit):
                 emit([min(1.0, float(np.sqrt(bins[b].max(initial=0)))) for b in bands])
 
 
-def blur_behind(hwnd, enabled):
-    """Apply the desktop compositor's acrylic policy when Windows supports it."""
-
-    class Accent(ct.Structure):
-        _fields_ = [
-            ("state", ct.c_int),
-            ("flags", ct.c_int),
-            ("tint", wt.DWORD),
-            ("animation", ct.c_int),
-        ]
-
-    class Attribute(ct.Structure):
-        _fields_ = [
-            ("attribute", ct.c_int),
-            ("data", ct.c_void_p),
-            ("size", ct.c_size_t),
-        ]
-
-    policy = Accent(4 if enabled else 0, 0, 0xAA181818, 0)
+def disable_frame(hwnd):
     dwm = ct.windll.dwmapi.DwmSetWindowAttribute
     for attribute, value in ((2, 1), (34, 0xFFFFFFFE)):
         # Disable non-client rendering/shadow, then request DWMWA_COLOR_NONE.
         setting = wt.DWORD(value)
         dwm(wt.HWND(hwnd), attribute, ct.byref(setting), ct.sizeof(setting))
-    attr = Attribute(19, ct.cast(ct.pointer(policy), ct.c_void_p), ct.sizeof(policy))
-    setter = getattr(ct.windll.user32, "SetWindowCompositionAttribute", None)
-    return bool(setter and setter(wt.HWND(hwnd), ct.byref(attr)))
 
 
 def shell_thumbnail(path):

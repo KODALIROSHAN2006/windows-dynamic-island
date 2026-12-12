@@ -12,6 +12,7 @@ import time
 import numpy as np
 import psutil
 import zxingcpp
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
@@ -30,7 +31,7 @@ def main():
     pixels = np.ascontiguousarray(zxingcpp.write_barcode_to_image(code, scale=6))
     h, w = pixels.shape
     image = QImage(pixels.data, w, h, pixels.strides[0], QImage.Format_Grayscale8)
-    card = QLabel()
+    card = QLabel(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
     card.setPixmap(QPixmap.fromImage(image))
     card.show()
     card.move(app.primaryScreen().availableGeometry().center())
@@ -90,20 +91,22 @@ def main():
 
                 QTest.qWait(1200)
                 click(45, 15, right=True)
-                height(368)
-                click(100, 251)
+                height(340)
+                click(100, 224)
                 height(374)
                 click(90, 50)
                 assert json.loads(prefs.read_text())["lyrics"]
                 click(33, 16)
-                height(368)
-                click(100, 291)
-                height(417)
-                click(278, 393)
+                height(340)
+                click(100, 264)
+                height(382)
+                click(278, 358)
                 assert json.loads(prefs.read_text())["accent"] == "Violet"
                 click(33, 16)
-                click(100, 211)
+                click(100, 184)
                 height(104)
+                card.raise_()
+                QTest.qWait(150)
                 click(100, 48)
                 deadline = time.monotonic() + 10
                 while clipboard.text() != payload and time.monotonic() < deadline:

@@ -66,6 +66,10 @@ class Canvas:
         self.text(x + 3, y, w - 6, h, label, size, ink, True, "center")
 
     def header(self, label, back="Menu"):
+        if back is None:
+            self.text(24, 8, self.w - 48, 32, label, 18, WHITE, True)
+            self.box(24, 41, self.w - 48, 1, "#232326")
+            return
         if back:
             self.button(
                 17, 3, 34, 27, "‹", lambda: self.ui.go(back), tip="Back", size=20
@@ -159,7 +163,7 @@ class Canvas:
                 "#252529",
                 height / 2 if self.ui.pref.hover == "Flow" else 12,
             )
-        left = 50 if icon else 22
+        left = 54 if icon else 22
         if icon:
             self.row_icon(icon, y + height / 2)
         vw = (
@@ -181,14 +185,61 @@ class Canvas:
                 self.w - (36 if value else 50), y + (height - 14) / 2, 14, 14, WHITE, 7
             )
         else:
-            self.text(self.w - vw - 23, y, vw, height, value, 14, DIM, False, "right")
+            if value.endswith("›"):
+                self.p.save()
+                self.p.translate(self.w - 27, y + height / 2)
+                self.p.setPen(QPen(QColor(DIM), 1.7, Qt.SolidLine, Qt.RoundCap))
+                self.p.drawLine(-2, -4, 2, 0)
+                self.p.drawLine(2, 0, -2, 4)
+                self.p.restore()
+                value = value[:-1].rstrip()
+                self.text(
+                    self.w - vw - 40, y, vw, height, value, 14, DIM, False, "right"
+                )
+            else:
+                self.text(
+                    self.w - vw - 23, y, vw, height, value, 14, DIM, False, "right"
+                )
+
+    def timer_icon(self, x, y, color, scale=1):
+        p = self.p
+        p.save()
+        p.translate(x, y)
+        p.scale(scale, scale)
+        p.setPen(QPen(QColor(color), 1.7, Qt.SolidLine, Qt.RoundCap))
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(QRectF(-6.5, -5.5, 13, 13))
+        p.drawLine(-2, -8, 2, -8)
+        p.drawLine(0, -8, 0, -6)
+        p.drawLine(5, -4, 6, -5)
+        p.drawLine(0, 1, 3, -2)
+        p.restore()
 
     def row_icon(self, icon, middle):
+        if icon == "▱":
+            p = self.p
+            p.save()
+            p.setPen(QPen(QColor(DIM), 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setBrush(Qt.NoBrush)
+            p.translate(31, middle)
+            folder = QPainterPath(QPointF(-8, -6))
+            for x, y in [(-2, -6), (0, -4), (8, -4), (8, 6), (-8, 6)]:
+                folder.lineTo(x, y)
+            folder.closeSubpath()
+            p.drawPath(folder)
+            p.drawLine(-8, -1, 8, -1)
+            p.restore()
+            return
+        if icon == "⊞":
+            for dx in (-7, 1):
+                for dy in (-7, 1):
+                    self.box(31 + dx, middle + dy, 6, 6, DIM)
+            return
+        if icon == "timer":
+            self.timer_icon(31, middle, DIM)
+            return
         # The Windows system icon font keeps navigation glyphs on a common baseline.
         glyph = {
-            "◴": 0xE916,
-            "⦿": 0xE7C8,
-            "▱": 0xE8B7,
             "☁": 0xE753,
             "⚙": 0xE713,
             "◐": 0xE790,
@@ -198,7 +249,6 @@ class Canvas:
             "◖": 0xE767,
             "⌁": 0xE701,
             "⛶": 0xE740,
-            "⊞": 0xE782,
             "↓": 0xE896,
             "▣": 0xE7F4,
         }.get(icon)

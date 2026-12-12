@@ -53,9 +53,11 @@ Preferences live in a separate JSON file. Starting the Python edition creates it
 5. Drag a file from Explorer onto the island, restart, and drag it back to a test folder. Scan a QR code on each monitor and an individual region. Check the clipboard and follow an HTTP link by clicking its notice.
 6. Test automatic weather with location permission allowed and denied. For update testing, use two releases of the Python executable in a dedicated release feed and verify download, replacement and restart.
 
-Bluetooth threshold crossings, successful Deezer and QQ Music lyric retrieval, physical power/network changes, sign-in, simultaneous multi-monitor capture, full transport control and public release discovery remain hardware-, service- or session-dependent checks. The verification run used the archived source and its visual references for comparison.
+Bluetooth threshold crossings, successful Deezer lyric retrieval, physical power/network changes, sign-in, simultaneous multi-monitor capture, full transport control and public release discovery remain hardware-, service- or session-dependent checks. The verification run used the archived source and its visual references for comparison.
 
 
 ## Published 1.0.0 build
 
 The tagged Windows GitHub Actions workflow passed. All three public application downloads matched the local SHA-256 digests. The per-user installer passed install, license-file, installed smoke and uninstall checks. The public update feed identified version 1.0.0 as current. In one Windows 11 x64 run with weather and fullscreen hiding disabled, the one-file executable showed its first window in 4.82 seconds. The aggregate working set was 127 MiB and the eight-second CPU sample averaged 12.9% of one logical core. These are single-machine observations.
+
+A post-publication test simulated an older installed version and used the actual public GitHub feed and asset URL. A deliberately incorrect digest was rejected. The valid download replaced a disposable predecessor and reopened its visible island. A fresh lyric check for Coldplay’s Yellow yielded 43 timed lines from LRCLIB, 54 from NetEase, 44 from QQ Music and 38 from Paxsenix. Deezer returned no timed lines and Kugou was unavailable in that run.

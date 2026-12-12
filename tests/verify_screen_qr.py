@@ -68,7 +68,8 @@ def run():
                             QTest.mousePress(area, Qt.LeftButton, pos=center - offset)
                             QTest.mouseMove(area, center + offset)
                             QTest.mouseRelease(area, Qt.LeftButton, pos=center + offset)
-                        wait_for(lambda: clipboard.setText.called)
+                        wait_for(lambda: clipboard.setText.called or island.transient == "Notice")
+                        assert clipboard.setText.called, (index, region, island.message[:2])
                         clipboard.setText.assert_called_once_with(payload)
                         assert island.message[0] == "QR code copied"
                         assert callable(island.message[2])

@@ -8,6 +8,14 @@ A top-center Windows overlay that expands into a clock, media player, timer or O
 
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue) ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
 
+### Install on Windows x64
+
+1. Download the [1.0.0 installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0.0/DynamicIslandPython-1.0.0-windows-x64-setup.exe).
+2. Open it, keep the suggested per-user folder and click **Next**, highlighted below. Click **Install**, then **Finish** to launch. The installer is unsigned. Check its SHA-256 against the [release checksums](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0.0/SHA256SUMS.txt).
+3. For a portable copy, download the [portable ZIP](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0.0/DynamicIslandPython-1.0.0-windows-x64-portable.zip), right-click it, choose **Extract All**, and open the executable inside.
+
+![Actual installer with Next highlighted and the account name redacted](docs/images/installer.png)
+
 ### Try the island
 
 The installer places the app in your Windows user profile and adds **Dynamic Island** to Start. The portable ZIP can be extracted into a folder of your choice. Double-click **DynamicIslandPython.exe** there. Both editions save preferences under your Windows account.
@@ -49,7 +57,7 @@ Run each demo separately. The first shows sample artwork and synchronized lines 
 - **Overlay and interaction.** PySide6 paints the pill, artwork, spectrum, lyrics, settings and activity bubbles on a frameless window. Drawing and pointer hit testing use the same logical coordinates. Separate spring calculations animate width and height. The city picker uses a real Qt text field.
 - **Windows services.** WinRT reads media sessions, location and connectivity. Core Audio controls volume, WASAPI loopback feeds the spectrum, and a local OBS WebSocket connection controls recording. File drops carry shell URLs. QR scanning decodes a screen or selected region locally.
 - **English locations.** A bundled GeoNames index supplies suggestions from the first letter. Open-Meteo adds localized place and region fields for longer input. A revision number prevents a delayed reply from replacing a newer list. Selecting a city saves its displayed name, region, provider ID and coordinates. Media titles, lyrics, filenames and the text being typed keep their original spelling.
-- **Storage and updates.** Preferences and shelf paths use atomic JSON writes under `%LOCALAPPDATA%\DynamicIslandPython\preferences.json`. Startup uses a dedicated per-user Run entry. A maintainer can set `ISLAND_RELEASE_REPO` to the Python port’s GitHub repository to enable release checks. Updates require a versioned release with a `DynamicIslandPython.exe` asset and SHA-256 digest.
+- **Storage and updates.** Preferences and shelf paths use atomic JSON writes under `%LOCALAPPDATA%\DynamicIslandPython\preferences.json`. Startup uses a dedicated per-user Run entry. The default release feed is KODALIROSHAN2006/windows-dynamic-island. Maintainers can override it with `ISLAND_RELEASE_REPO`. Updates require a versioned release with a `DynamicIslandPython.exe` asset and SHA-256 digest.
 
 The full mode inventory, verification results and remaining fidelity differences are in the [parity checklist](PARITY.md).
 

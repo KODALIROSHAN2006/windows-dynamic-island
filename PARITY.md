@@ -31,7 +31,7 @@ Windows integration also includes DPI-aware geometry, single instance, non-activ
 | Synchronized lyric services | A live lookup for Coldplay’s *Yellow* returned 45 timed lines from LRCLIB, 54 from NetEase, 42 from Kugou and 38 from Paxsenix. Deezer’s search returned no tracks for that query. QQ Music timed out on both attempts. All six sources remain selectable. |
 | OBS recording | The port authenticated to a temporary portable OBS Studio 32.2.2 instance. It started recording a synthetic color card, read elapsed time and scene, paused, resumed, stopped, and returned the path of a nonempty recording. Stopping a second recording directly through OBS also delivered the saved path to the island adapter. |
 | QR capture and shelf previews | Windows whole-screen capture and a dragged region both decoded the test URL on the connected display at 125% scaling. Escape dismissed the selector. The test inspected the decoded clipboard payload through a substitute clipboard. Windows Shell returned a 112 × 112 thumbnail. |
-| Updater | A local release fixture delivered the packaged executable to the installer. A digest mismatch preserved the predecessor. A correct digest triggered executable replacement and a visible restart from the new copy. Public release discovery still requires a configured feed. |
+| Updater | A local release fixture delivered the packaged executable to the installer. A digest mismatch preserved the predecessor. A correct digest triggered executable replacement and a visible restart from the new copy. The default feed points to the Python repository. |
 | Rendering and English text | All 26 reference states rendered in Qt tests. The native Windows suite passed 24 tests. Tests inspect the text drawn after navigating to the city picker, changing power and network state, enabling Do Not Disturb and triggering an audio error. User-supplied Wi-Fi and VPN names retain their original spelling. Bubble geometry is checked during attachment and after separation. |
 
 ## Differences from 1.28.0
@@ -42,7 +42,7 @@ The standalone x64 build completed on Windows 11 with Python 3.13.17 and PyInsta
 
 The Python edition uses Segoe UI, Qt-drawn symbols and illustrated device notices. The reference uses SF Pro, SF Symbols and rotating 3D device renders. The port implements spring resizing, a narrowing liquid bridge that separates the activity bubble, sliding artwork and skip icons, lyric effects, ring pulses and animated appearance previews. Qt uses a different drawing pipeline. Motion blur, cursor perspective, individual notification icons and some press/hover transitions differ from the WPF composition effects.
 
-Preferences live in a separate JSON file. Starting the Python edition creates its own profile. The appearance page cycles some choices directly. Lyrics use the selected catalogues in fallback order, so matching and response times can differ. Windows service polling also affects notification timing. A public Python update channel still needs a maintainer-owned release repository.
+Preferences live in a separate JSON file. Starting the Python edition creates its own profile. The appearance page cycles some choices directly. Lyrics use the selected catalogues in fallback order, so matching and response times can differ. Windows service polling also affects notification timing. The Python edition checks its own repository for releases.
 
 ## Short desktop verification checklist
 

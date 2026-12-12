@@ -55,3 +55,7 @@ Preferences live in a separate JSON file. Starting the Python edition creates it
 
 Bluetooth threshold crossings, successful Deezer and QQ Music lyric retrieval, physical power/network changes, sign-in, simultaneous multi-monitor capture, full transport control and public release discovery remain hardware-, service- or session-dependent checks. The verification run used the archived source and its visual references for comparison.
 
+
+## Published 1.0.0 build
+
+The tagged Windows GitHub Actions workflow passed. All three public application downloads matched the local SHA-256 digests. The per-user installer passed install, license-file, installed smoke and uninstall checks. The public update feed identified version 1.0.0 as current. In one Windows 11 x64 run with weather and fullscreen hiding disabled, the one-file executable showed its first window in 4.82 seconds. The aggregate working set was 127 MiB and the eight-second CPU sample averaged 12.9% of one logical core. These are single-machine observations.

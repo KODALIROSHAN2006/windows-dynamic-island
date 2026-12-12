@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 release candidate
+## 1.0.0 · 2026-12-12
 
 First independent Python edition of the Windows overlay, based on the behavior of DynamicIsland 1.28.0.
 

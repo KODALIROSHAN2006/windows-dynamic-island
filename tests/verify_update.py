@@ -1,6 +1,7 @@
 """Verify the update installer and real packaged restart using a local release fixture."""
 
 import ctypes
+from contextlib import nullcontext
 from ctypes import wintypes
 import hashlib
 import json
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from island import releases
 
 
-def verify(root, stage):
+def verify(root, stage, live=False):
     binary = Path(__file__).resolve().parents[1] / "dist" / releases.ASSET
     with binary.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256").hexdigest()
@@ -38,6 +39,14 @@ def verify(root, stage):
         "digest": "sha256:" + "0" * 64,
     }
     info = {"asset": asset, "repo": "example/island"}
+    if live:
+        # Simulate only the installed version. Discovery, download and the
+        # replacement binary all use the real public release.
+        with patch.object(releases, "__version__", "0.0.0"):
+            info = releases.latest()
+        asset = info["asset"]
+        assert asset["digest"] == "sha256:" + digest
+        asset["digest"] = "sha256:" + "0" * 64
     children = []
     original_popen = subprocess.Popen
 
@@ -50,7 +59,7 @@ def verify(root, stage):
     with (
         patch.object(sys, "frozen", True, create=True),
         patch.object(sys, "executable", str(destination)),
-        patch.object(
+        nullcontext() if live else patch.object(
             releases, "urlopen", side_effect=lambda *a, **k: binary.open("rb")
         ),
         patch.dict(os.environ, {"LOCALAPPDATA": str(root)}),
@@ -101,4 +110,4 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory(prefix="island-update-test-") as root,
         tempfile.TemporaryDirectory(prefix="DynamicIslandPython-release-") as stage,
     ):
-        verify(Path(root), Path(stage))
+        verify(Path(root), Path(stage), "--live" in sys.argv[1:])

@@ -1,5 +1,7 @@
 # Dynamic Island for Windows · Python edition
 
+![Dynamic Island for Windows wordmark](docs/images/wordmark.svg)
+
 A top-center Windows overlay that expands into a clock, media player, timer or OBS recording controller. Right-click the pill to open the file shelf, scan an on-screen QR code, check the weather or change its appearance. This is an English-localized Python port of mihailkotovski’s DynamicIsland 1.28.0. [Original project](https://github.com/mihailkotovski/DynamicIsland) · [Credits and license findings](CREDITS.md)
 
 ## Run on Windows
@@ -38,6 +40,17 @@ py -3.13 -m venv .venv
 Click or pull down to expand. Click the background to collapse. Scroll over the pill to adjust volume, swipe sideways to skip tracks, and use Ctrl+wheel to switch media sessions. Middle-click hides the island for five seconds. To exit, right-click and choose **Quit island**.
 
 ## Demonstrate and build
+
+| Feature | How to use it |
+| --- | --- |
+| Media and lyrics | Play a track in a Windows media-session app. Expand the island for playback, seeking and artwork. Click the artwork to return to the player. Enable Lyrics in Settings and open Lyric settings to choose sources and cursor behavior. |
+| Timer | Right-click, choose Timer, select a preset or adjust the minutes, then press Start. Open the timer or its activity bubble to pause, resume or stop it. |
+| OBS recording | Enable the local WebSocket server in OBS Studio. Open OBS recording from the island menu. Start, pause and stop a recording there, then click the saved recording notice to open its folder. |
+| File shelf | Drop files onto the shelf or add them with the plus button. Click a tile to open it or drag it to another window to copy. Removing a tile preserves the original file. |
+| Weather | Open Weather, click the location name and select a city. English suggestions start with the first letter. Selecting a place saves its displayed name and coordinates. |
+| Screen QR code | Choose All screens or Select area. For a region, drag a rectangle around the code. Escape cancels. A successful scan copies the decoded text. Click an HTTP or HTTPS notice to open its link. |
+| Notifications and appearance | The compact island shows supported audio, power, headset, network and focus changes. Use Settings for notification switches. Appearance controls size, gap, accent and player effects. |
+| Updates | Open Settings and select Software update. A newer published release offers Update and restart. The app checks the asset digest before replacing its executable. |
 
 ```powershell
 .\.venv\Scripts\python.exe main.py --view MediaBig

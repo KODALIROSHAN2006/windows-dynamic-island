@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="128" viewBox="0 0 900 128" role="img" aria-labelledby="title">
+  <title id="title">Dynamic Island for Windows</title>
+  <rect width="900" height="128" rx="20" fill="#15151c"/>
+  <rect x="30" y="43" width="106" height="42" rx="21" fill="#050506"/>
+  <g fill="#86cfff">
+    <rect x="56" y="58" width="6" height="12" rx="3"/>
+    <rect x="68" y="51" width="6" height="26" rx="3"/>
+    <rect x="80" y="55" width="6" height="18" rx="3"/>
+    <rect x="92" y="59" width="6" height="10" rx="3"/>
+  </g>
+  <text x="163" y="80" fill="#f6f6f8" font-family="Segoe UI, sans-serif" font-size="45" font-weight="600">Dynamic Island for Windows</text>
+</svg>

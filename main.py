@@ -4,9 +4,9 @@ import argparse
 import ctypes
 import logging
 import os
-from pathlib import Path
 import sys
 import tempfile
+from pathlib import Path
 
 
 def main():
@@ -29,6 +29,9 @@ def main():
         help="Exercise the packaged GUI offscreen and exit",
     )
     parser.add_argument("--finish-update", help=argparse.SUPPRESS)
+    if not getattr(sys, "frozen", False):
+        import timer_dev
+        timer_dev.configure(parser)
     args = parser.parse_args()
     if args.finish_update:
         from island.releases import finish_update
@@ -43,16 +46,18 @@ def main():
     from PySide6.QtCore import QLocale
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication
-    from island.overlay import Island, SIZES
+
+    from island.overlay import SIZES, Island
 
     QLocale.setDefault(QLocale(QLocale.English, QLocale.UnitedStates))
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Dynamic Island Python")
     app.setFont(QFont("Segoe UI", 10))
     if args.smoke_test:
-        from island.weather import local_places
-        from island.demo import configure
         from importlib import import_module
+
+        from island.demo import configure
+        from island.weather import local_places
 
         for module in (
             "numpy",
@@ -115,6 +120,8 @@ def main():
             / "preferences.json"
         )
         u.closed.connect(app.quit)
+        if not getattr(sys, "frozen", False):
+            timer_dev.install(u)
         if args.timer and args.timer > 0:
             u.start_timer(args.timer)
         return app.exec()
@@ -132,7 +139,7 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception:
-        logging.exception("Application error")
+        logging.getLogger(__name__).exception("Application error")
         if sys.stderr:
             raise
         sys.exit(1)

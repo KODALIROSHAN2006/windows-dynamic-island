@@ -1,8 +1,14 @@
+island/Gadgets/
 .venv/
 __pycache__/
 *.pyc
 build/
 dist/
+.mypy_cache/
+.coverage
+*.log
+.env
+.env.*
 .ruff_cache/
 .pytest_cache/
 

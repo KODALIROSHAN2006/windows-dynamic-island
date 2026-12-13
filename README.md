@@ -1,37 +1,66 @@
-# Dynamic Island for Windows · Python edition
+# Dynamic Island for Windows
 
-![Dynamic Island for Windows wordmark](docs/images/wordmark.svg)
+**1.2.0 · Windows x64 · Python 3.13 · PySide6**
 
-A top-center Windows overlay that expands into a clock, media player or timer. Right-click the pill to open the file shelf, scan an on-screen QR code, check the weather or change its appearance. This is an English-localized Python port of mihailkotovski’s DynamicIsland 1.28.0. [Original project](https://github.com/mihailkotovski/DynamicIsland) · [Credits and license findings](CREDITS.md)
+Control the current track, check the weather or move a screenshot between apps without leaving the window you’re working in. A small clock expands into a player, a countdown or a temporary shelf at the top of your primary display.
 
-## Run on Windows
+![Expanded player with synchronized lyrics, playback controls and a seek bar](player-preview.png)
 
-![Expanded Python player with demo artwork, synchronized lyrics, seek bar and playback controls](player-preview.png)
+[Install a published build](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest) · [Build this branch](#run-from-source) · [What changed](RELEASE.md) · [Verification](PARITY.md)
 
-![Python 3.13](https://img.shields.io/badge/Python-3.13-blue) ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
+## Getting started
 
-### Install on Windows x64
+On Windows 10 or 11 x64, open the latest release and check its version. Download the x64 setup EXE for a per-user installation, or extract the portable ZIP and run `DynamicIslandPython.exe`. Neither package needs Python. Compare `Get-FileHash .\DynamicIslandPython.exe -Algorithm SHA256` against the release checksums. A source branch may be newer than the published build.
 
-1. Download the [1.1.0 installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.1.0/DynamicIslandPython-1.1.0-windows-x64-setup.exe).
-2. Open it, keep the suggested per-user folder and click **Next**. Click **Install**, then **Finish** to launch. The installer is unsigned. Check its SHA-256 against the [release checksums](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.1.0/SHA256SUMS.txt).
-3. For a portable copy, download the [portable ZIP](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.1.0/DynamicIslandPython-1.1.0-windows-x64-portable.zip), right-click it, choose **Extract All**, and open the executable inside.
+The island starts near the top center of the primary display. Right-click it to open the menu. Select **Quit Island** to exit. The normal app registers for Windows sign-in and keeps its settings between launches.
 
-![Version 1.1.0 setup with an example destination folder](docs/images/installer.png)
+![Clicking the compact clock to expand and collapse it](docs/images/expand-collapse.gif)
 
-### Try the island
+| Gesture | Result |
+| --- | --- |
+| Click the pill or pull down | Expand the clock, player or active timer |
+| Hold still for 400 ms or middle-click | Open Quick Actions |
+| Right-click | Open the main menu |
+| Repeat the gesture, click outside or press Esc | Close the panel |
+| Scroll on the left / right half | Adjust display brightness / system volume. Down raises the level by 2% per notch. Up lowers it. |
+| Swipe horizontally during playback | Change tracks |
+| Ctrl + wheel | Switch media sessions |
+| Arrow keys, Enter and Esc | Navigate, activate and go back |
 
-![Running countdown with stopwatch icon](docs/images/timer.png)
+Brightness needs a WMI-compatible display. The slider is hidden when Windows cannot control the monitor.
 
-The installer places the app in your Windows user profile and adds **Dynamic Island** to Start. The portable ZIP can be extracted into a folder of your choice. Double-click **DynamicIslandPython.exe** there. Both editions save preferences under your Windows account.
-
-![Clicking the live island to expand and collapse the clock](docs/images/expand-collapse.gif)
-
-| Right-click the island | Open Settings | Open Appearance |
+| Clock | Quick Actions | Weather |
 | --- | --- | --- |
-| ![Live menu](docs/images/menu.png) | ![Live settings panel](docs/images/settings.png) | ![Live appearance controls](docs/images/look.png) |
-| Choose a timer, file shelf, weather or QR capture. | Toggle lyrics, app volume, notifications, fullscreen hiding and sign-in startup. | Adjust size and top gap, preview player backgrounds, or choose an accent. |
+| ![Clock with city, charge and Bluetooth status](docs/images/clock.png) | ![Playback, mute, DND and level controls](docs/images/quick.png) | ![Current weather and hourly forecast](docs/images/weather.png) |
 
-Open `dist\DynamicIslandPython.exe` to use the packaged application. To run from source, open PowerShell in this directory with **64-bit Python 3.13** installed.
+## Everyday use
+
+- **Media** follows Windows media sessions. Expand to seek, adjust player volume or view synchronized lyrics. Track changes briefly show artwork. Disconnecting Bluetooth audio can pause playback. Select Resume to continue.
+- **Timer** offers presets, custom minutes and 25/5 Pomodoro cycles. Space pauses or resumes. Esc stops a running timer. The countdown ring follows the deadline. Click, press Enter, Space or Esc to dismiss the alarm. It stops automatically after a minute.
+- **File Shelf** keeps the ten most recent items, including up to three pinned cards. Drop a file on the island or copy text, files or an image. Click to copy, double-click a file to open it or drag a card to another app. Clear all offers **Undo clear** for ten seconds. Removing a card leaves the original file untouched.
+- **Weather** shows conditions and five hourly forecasts. Choose a city from the English suggestions or use Windows location. The last selected place persists.
+- **Screen QR Code** scans the screen or a selected region locally. Esc cancels. Check the decoded address before opening a link.
+- **Notifications** include network and power changes, 20% and 10% battery warnings, full charge, audio devices and microphone/camera activity. Do Not Disturb is manual. The timer still finishes visually while its sound and shake are suppressed.
+
+| Main menu | Settings | Appearance |
+| --- | --- | --- |
+| ![Six main menu actions](docs/images/menu.png) | ![Four Settings rows](docs/images/settings.png) | ![Size, gap, equalizer, progress and background](docs/images/look.png) |
+
+Open **Settings → Appearance** to adjust size, top gap, equalizer, progress style and player background. **Lyric transition** applies Smooth, Wave or Drum immediately. **Software update** checks this repository’s release feed.
+
+![Running timer with progress ring and stop button](docs/images/timer.png)
+
+All previews are captures of the Qt application with local demo data.
+
+## Privacy and storage
+
+The app automatically saves copied text (up to 20,000 characters), images, files and screenshots under `%LOCALAPPDATA%\DynamicIslandPython`. The JSON history, backup and cached files are local and unencrypted. Clipboard exclusion flags and common secret patterns are checked, but detection is imperfect. Quit before copying sensitive data. Clearing the shelf removes its history immediately and releases retained files when undo expires or the app exits. Files in the screenshot folder are separate. A screenshot saved while the app is closed can appear at the next launch.
+
+Weather lookups send a city query or coordinates to Open-Meteo. Lyric searches send track and artist metadata to LRCLIB, Deezer, NetEase, QQ Music, Kugou and Paxsenix. The first valid synchronized match wins. Updates contact GitHub. The shelf and QR scanner do not upload their contents.
+
+## Run from source
+
+Use PowerShell in this repository with 64-bit Python 3.13.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -39,72 +68,27 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
-Click or pull down to expand. Click the background to collapse. Scroll over the pill to adjust volume, swipe sideways to skip tracks, and use Ctrl+wheel to switch media sessions. Middle-click hides the island for five seconds. To exit, right-click and choose **Quit island**.
+For an offline demonstration, run `.\.venv\Scripts\python.exe main.py --view MediaBig`. For a short development countdown, use `main.py --test-timer=15` or Ctrl+Alt+T with the island focused. Both test triggers are excluded from packaged builds.
 
-## Demonstrate and build
+## Test and build
 
-| Feature | How to use it |
-| --- | --- |
-| Volume | Scroll over the island to adjust volume. Click the speaker in the expanded clock or volume indicator to mute and unmute. In the expanded player, App volume targets the matching playback session. |
-| Media and lyrics | Play a track in a Windows media-session app. Expand the island for playback, seeking and artwork. Click the artwork to return to the player. Enable Lyrics in Settings and open Lyric settings to choose sources and cursor behavior. |
-| Timer | Right-click, choose Timer, select a preset or adjust the minutes, then press Start. Open the timer or its activity bubble to pause, resume or stop it. |
-| File shelf | Drop files onto the shelf or add them with the plus button. Click a tile to open it or drag it to another window to copy. Removing a tile preserves the original file. |
-| Weather | Open Weather, click the location name and select a city. English suggestions start with the first letter. Selecting a place saves its displayed name and coordinates. |
-| Screen QR code | Choose All screens or Select area. For a region, drag a rectangle around the code. Escape cancels. A successful scan copies the decoded text. Click an HTTP or HTTPS notice to open its link. |
-| Notifications and appearance | The compact island shows supported audio, power, headset, network and focus changes. Use Settings for notification switches. Appearance controls size, gap, accent and player effects. |
-| Updates | Open Settings and select Software update. A newer published release offers Update and restart. The app checks the asset digest before replacing its executable. |
+Quit the running island before replacing the EXE.
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --view MediaBig
-.\.venv\Scripts\python.exe main.py --timer 15
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe tests\verify_location.py
+.\.venv\Scripts\python.exe -m pip install ruff==0.17.7 mypy==2.4.1
+.\.venv\Scripts\ruff.exe check island tests main.py timer_dev.py import_gadgets.py
+.\.venv\Scripts\python.exe -m mypy --ignore-missing-imports island main.py timer_dev.py import_gadgets.py
+.\.venv\Scripts\python.exe -m unittest discover -v -s tests
 .\.venv\Scripts\python.exe build.py
-$check = Start-Process .\dist\DynamicIslandPython.exe -ArgumentList '--smoke-test' -PassThru -Wait
-$check.ExitCode
-.\.venv\Scripts\python.exe tests\verify_executable.py
+Start-Process .\dist\DynamicIslandPython.exe -ArgumentList '--smoke-test' -Wait
 ```
 
-Run each demo separately. The first shows sample artwork and synchronized lines offline. The second starts a real countdown when the normal application is closed. The unit and Qt interaction tests work offline. The two-process location check contacts Open-Meteo. The packaged smoke test returns zero on success. Close any running normal instance before running the final executable test. It opens and closes a visible island with a temporary profile. Build output is a single x64 executable containing the interpreter, Qt, Windows bindings and city index.
+With Inno Setup 6 installed, `.\package.ps1` also builds the installer, portable ZIP and checksums. Use a clean checkout for redistribution. The local optional device sheets must stay out of public builds.
 
 ## Implementation
 
-- **Overlay and interaction.** PySide6 paints the pill, artwork, spectrum, lyrics, settings and activity bubbles on a frameless window. Drawing and pointer hit testing use the same logical coordinates. Separate spring calculations animate width and height. The city picker uses a real Qt text field.
-- **Windows services.** WinRT reads media sessions, location and connectivity. A dedicated thread serializes Windows Core Audio reads and writes. WASAPI loopback feeds the spectrum. File drops carry shell URLs. QR scanning decodes a screen or selected region locally.
-- **English locations.** A bundled GeoNames index supplies suggestions from the first letter. Open-Meteo adds localized place and region fields for longer input. A revision number prevents a delayed reply from replacing a newer list. Selecting a city saves its displayed name, region, provider ID and coordinates. Media titles, lyrics, filenames and the text being typed keep their original spelling.
-- **Storage and updates.** Preferences and shelf paths use atomic JSON writes under `%LOCALAPPDATA%\DynamicIslandPython\preferences.json`. Startup uses a dedicated per-user Run entry. The default release feed is KODALIROSHAN2006/windows-dynamic-island. Maintainers can override it with `ISLAND_RELEASE_REPO`. Updates require a versioned release with a `DynamicIslandPython.exe` asset and SHA-256 digest.
+Qt paints the island in logical pixels. The layout, accessibility controls and hit targets share geometry. `island/theme.py` holds visual tokens. `overlay.py` coordinates input, notifications and animation. Windows integrations use WinRT, Core Audio, WMI and the ConsentStore. The single-process shelf passes item IDs through Qt signals and slots, with serialized ingestion, hashing, atomic JSON writes and backup recovery. No web runtime is required.
 
-The full mode inventory, verification results and remaining fidelity differences are in the [parity checklist](PARITY.md).
+## Credits
 
-For native integration checks, run the following commands from the project directory. The QR test temporarily covers the connected displays with test cards. The spectrum test plays a quiet, one-second tone. The updater test uses disposable executable copies and a local release fixture.
-
-```powershell
-.\.venv\Scripts\python.exe tests\verify_screen_qr.py
-.\.venv\Scripts\python.exe tests\verify_spectrum.py
-.\.venv\Scripts\python.exe tests\verify_update.py
-```
-
-To verify the standalone build, close the running island and run 	ests\verify_packaged_pages.py with the project interpreter. It clicks through Menu, Settings and Appearance, scans a QR card, checks the copied payload, then restores the clipboard. Diagnostic tracebacks for capture or decoding failures are written to %TEMP%\DynamicIslandPython.log.
-
-With the normal island closed, run `.\.venv\Scripts\python.exe tests\verify_volume.py` to test packaged volume controls. The test briefly adjusts the default playback device and restores its level and mute setting.
-
-## Distribution builds
-
-Use Windows x64, the constrained virtual environment above and Inno Setup 6. Close the running workspace copy before building. From the project root, run:
-
-```powershell
-.\package.ps1 -Compiler "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
-Get-Content .\dist\SHA256SUMS.txt
-```
-
-Pass the actual compiler path if Inno Setup was installed system-wide. The script produces the standalone executable, versioned installer and portable ZIP in `dist`. Compare a downloaded file's SHA-256 with the release checksum using `Get-FileHash .\filename.exe`. The build instructions reproduce the packaging procedure; binary identity across machines has not been verified.
-
-## Troubleshooting
-
-- **The island disappears in a game or presentation.** Leave fullscreen, open Settings and review **Hide in fullscreen**.
-- **Weather has the wrong city.** In Weather, click the current location, type a city name and select a suggestion. Manual selection works without Windows location permission.
-- **Screen QR finds nothing.** Enlarge the code and try **Select area**. Capture and decoder exceptions are written to `%TEMP%\DynamicIslandPython.log`.
-
-Read the [changelog](CHANGELOG.md), [contribution guide](CONTRIBUTING.md) and [distribution credits](CREDITS.md) for release scope, verification expectations and licensing.
-
-**Résumé bullet** — Ported a C# Windows desktop overlay to Python and PySide6, integrated native media and audio services, and tested English city autocomplete against delayed responses and application restarts.
+An independently written Python port with English localization inspired by [mihailkotovski’s DynamicIsland](https://github.com/mihailkotovski/DynamicIsland). The Python contributions are [MIT licensed](LICENSE). The interface uses [Lucide](https://lucide.dev/) icons. See [credits and third-party terms](CREDITS.md), [changelog](CHANGELOG.md) and [contribution guidelines](CONTRIBUTING.md).

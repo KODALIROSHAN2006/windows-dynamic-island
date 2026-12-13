@@ -56,8 +56,9 @@ def verify():
                 delta = 120 if level < 0.04 else -120
                 user.SendMessageW(hwnd, 0x20A, -delta << 16, point.x | (point.y << 16))
                 target = level + delta / 6000
-                wait_for(lambda: abs(endpoint.GetMasterVolumeLevelScalar() - target) < 0.01)
-                assert not endpoint.GetMute()
+                # Core Audio publishes level and mute through separate COM calls.
+                wait_for(lambda: abs(endpoint.GetMasterVolumeLevelScalar() - target) < 0.01
+                         and not endpoint.GetMute())
 
                 def click_speaker():
                     time.sleep(0.45)

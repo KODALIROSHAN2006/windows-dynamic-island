@@ -2,7 +2,7 @@ name: Windows x64
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, ui-overhaul]
     tags: ['v*']
   workflow_dispatch:
 
@@ -22,6 +22,11 @@ jobs:
         run: |
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints-win64.txt
+          .\.venv\Scripts\python.exe -m pip install ruff==0.17.7 mypy==2.4.1
+      - name: Lint
+        run: .\.venv\Scripts\ruff.exe check island tests main.py timer_dev.py import_gadgets.py
+      - name: Type-check
+        run: .\.venv\Scripts\python.exe -m mypy --ignore-missing-imports island main.py timer_dev.py import_gadgets.py
       - name: Test
         run: .\.venv\Scripts\python.exe -m unittest discover -s tests -v
       - name: Build distributions

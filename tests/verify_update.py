@@ -1,20 +1,19 @@
 """Verify the update installer and real packaged restart using a local release fixture."""
 
 import ctypes
-from contextlib import nullcontext
-from ctypes import wintypes
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
+from ctypes import wintypes
+from pathlib import Path
 from unittest.mock import patch
 
 import psutil
-
 from verify_executable import find_window
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

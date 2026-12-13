@@ -1,13 +1,13 @@
 """Launch the actual EXE with a temporary profile and close its own window."""
 
 import ctypes
-from ctypes import wintypes
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import time
+from ctypes import wintypes
+from pathlib import Path
 
 import psutil
 

@@ -1,40 +1,35 @@
 # Reference checklist
 
-Reference build 1.28.0. Both supplied source archives have 122 entries and matching file contents. The current Python edition has 23 states. The original executable is a separate 93,510,266-byte Windows binary. The Python application has its own settings and installation identity.
+Reference build 1.28.0. Both supplied source archives have 122 entries and matching file contents. The current Python edition has 25 named views. The original executable is a separate 93,510,266-byte Windows binary. The Python application has its own settings and installation identity.
 
 | Reference states | Interactions to verify |
 | --- | --- |
-| Idle, IdleBig | Top-center clock, English date, volume, weather and device levels. Click, pull, flick, leave, collapse, middle-click hide. |
+| Idle, IdleBig | Top-center clock, English date, weather and device levels. Click, pull, flick, leave, collapse, middle-click or hold for Quick Actions, right-click for menu. |
 | Media, Toast, MediaBig | Windows media sessions, track change, artwork and palette, skip/play/pause, open source, seek and previews, per-app volume, Ctrl-wheel switching, real output spectrum. |
-| Lyrics | Six catalogues, last source stays enabled, compact transitions, three synchronized lines, fill and letter displacement, click-through cursor column or line. |
+| Player lyrics | Six parallel catalogues, three selectable transitions in Settings, three synchronized lines and progressive line fill. |
 | TimerSet, Timer, TimerBig | 1–99 minutes, pause, resume, stop, progress ring, urgent final ten seconds, audible alarm, secondary bubble. |
-| Shelf | Windows file picker and inbound drops, thumbnails, outbound copy, open/remove, remembered paths and count bubble. |
+| Shelf | Inbound drops, screenshots, file/image and text clipboard capture, ten shared items, thumbnails, outbound copy, open/remove and ten-second undo after clear. |
 | Weather, Place | Windows location permission, manual city picker, Celsius/feels-like/wind/five hours, 15-minute refresh and retry. English names during entry and after restart. |
 | Qr, Notice | All screens or region capture, cancel, decode, clipboard, open HTTP(S) link. Other notices include audio output, Wi-Fi/Ethernet, VPN. |
-| Volume, Charge, Headset, Focus | Master volume/mute HUD, power changes, headset charge and low thresholds, Do Not Disturb. |
-| Menu, Settings, Look | Right-click navigation, startup, fullscreen, settings persistence, scale, gap, rim, accent, equalizer, seek/lyrics/hover styles and player backdrops. |
+| Volume, Brightness, Charge, Headset, Disconnected, Focus, Quick | Master volume/mute HUD, power changes, headset charge and low thresholds, Do Not Disturb. |
+| Menu, Settings, Look | Right-click navigation, primary display, fixed startup policy, four settings rows including Appearance, scale, gap, equalizer, progress and lyric styles and player backdrops. |
 | Update, Loading | Release discovery, notes, progress, digest, replace/restart. A Python build requires its own release channel. |
 
 Windows integration also includes DPI-aware geometry, single instance, non-activating desktop overlay, clipboard, file association launches and shell thumbnails. See the verification results below for implementation coverage.
 
+## Verification scope for 1.2.0
 
-## Verification scope for 1.1.0
-
-Run the native Windows test suite with the Windows Qt platform selected. It covers rendering each state, menu navigation, shelf persistence, countdown behavior, city search ordering, restart, and lyric preferences. The packaged tests exercise the real input handlers, QR capture, settings writes, default audio endpoint, and visible restart with disposable profiles.
-
-The source uses Qt logical coordinates and the selected island scale. Panels limit their height to the available desktop area and accept wheel scrolling when needed. The native verification environment uses one display at 125% scaling. Additional scale factors can be tested with QT_SCALE_FACTOR.
+| Area | Evidence | Limits |
+| --- | --- | --- |
+| Windows suite | 83 native Qt tests including DND, auto-pause, menus, media timing, controls and QR. | Disposable profiles and simulated events where appropriate. |
+| Layout | 25 views × ten sizes from 85 to 130 × two Qt render scales. 500 renders, no paint errors or out-of-bounds control rectangles. | Check physical 100% and 150% displays for pixel-level issues. |
+| Timer | A real 15 s run in `tests/verify_timer.py` measured 99.92%, 49.94% and 0% remaining at the checkpoints. Alarm loop submitted 22 ms after deadline. The 10/5/1 s colors matched the expected interpolation. | Checks WinMM submission, waveform fade, shake function and dismissal. Audibility depends on the output device. |
+| Shelf | Qt drop events, clipboard MIME data, privacy flags, ten-item cap, file pins, restoration, undo, watcher and closed-app catch-up passed. | Try Explorer drag-out, Snipping Tool, a password manager and physical sleep/wake on the target system. |
+| Lyrics | `tests/verify_lyric_drift.py --realtime` measured 180 synthetic cues in three minutes. Peak clock drift was 66.7 ms. Cue errors ranged from -61.6 to +78.2 ms, mean absolute 40.5 ms. | No acoustic measurement or live catalogue guarantee. |
+| Bluetooth | Tests cover missing battery data, replacement, disconnect, DND, low-charge motion and resumption. The local sprite renderer matched 1,296 sampled frames from the earlier Python implementation. | Public checkouts have static fallback artwork. Confirm physical pairing with a real device. |
 
 ## Desktop checks
 
-- Play media in two apps and check Ctrl+wheel switching, seeking, session volume, artwork, lyrics and cursor behavior.
-- Move between monitors of different scale factors and scan a QR code on each display.
-- Check a physical Bluetooth battery threshold, power and network changes, and startup across Windows sign-in.
-- Try location permission granted and denied. A saved manual city works independently of Windows location access.
+Run the native tests with `$env:QT_QPA_PLATFORM='windows'` before the README test command. Quit the widget before running packaged tests. `tests/verify_packaged_pages.py` temporarily controls the pointer and clipboard. `tests/verify_volume.py` changes and restores the active audio endpoint.
 
-The original WPF application uses different typography, device renders and composition effects. This edition uses Windows fonts and Qt painting. Lyrics availability depends on the selected services.
-
-## Release checks
-
-All 24 Windows tests passed at each of four effective Qt scales (100%, 125%, 150% and 200%) on a single physical display. The packaged wheel and speaker test verified the Windows endpoint level, mute, unmute and response to an external mute change. The installed application passed its smoke test and the per-user test installation was removed successfully.
-
-Separate checks covered a live Moscow search and restart, screen and region QR decoding, spectrum capture, packaged menu navigation, accent selection, checksum rejection and replacement with restart using a disposable update target.
+Check real Windows sign-in, unplug/replug, WMI brightness on a supported display, microphone/camera activity and the startup and wake path on a separate account. Verify a screenshot saved to a watched folder while the app was closed appears on launch.

@@ -541,9 +541,15 @@ class OverlayTests(unittest.TestCase):
         self.assertIn("Connected", self.u.message[1])
         self.u.visual_w, self.u.visual_h = self.u.target_size()
         self.u.layout_window()
+        # CI may have Windows animations disabled and no private sprite sheets.
+        self.u.menu_motion = True
         first = self.u.grab().toImage()
         self.u.now += 0.35
         self.assertNotEqual(first, self.u.grab().toImage())
+        self.u.menu_motion = False
+        stationary = self.u.grab().toImage()
+        self.u.now += 0.35
+        self.assertEqual(stationary, self.u.grab().toImage())
         self.u.go("IdleBig")
         self.u.pref.dnd = True
         canvas = Mock()

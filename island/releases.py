@@ -2,13 +2,13 @@
 
 import hashlib
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -31,7 +31,8 @@ def latest():
     tag = release.get("tag_name", "").lstrip("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", tag):
         raise ValueError("Unsupported release version")
-    if tuple(map(int, tag.split("."))) <= tuple(map(int, __version__.split("."))):
+    current = __version__.split(".")
+    if tuple(map(int, tag.split("."))) <= tuple(map(int, current)):
         return {"current": True}
     for asset in release.get("assets", []):
         if asset.get("name") == ASSET and re.fullmatch(

@@ -80,7 +80,7 @@ def main():
                         down, up, button = 0x207, 0x208, 16
                     user.SendMessageW(handle, down, button, xy)
                     if hold:
-                        QTest.qWait(455)
+                        QTest.qWait(550)
                     user.SendMessageW(handle, up, 0, xy)
                     # The window recenters during expansion. Follow its new
                     # geometry before the 550 ms pointer-leave timer expires.
@@ -94,9 +94,13 @@ def main():
 
                 def height(expected):
                     rect = wintypes.RECT()
-                    user.GetClientRect(handle, ctypes.byref(rect))
-                    actual = rect.bottom / ratio
-                    assert abs(actual - expected) <= 4, (actual, expected)
+                    for _ in range(50):
+                        user.GetClientRect(handle, ctypes.byref(rect))
+                        actual = rect.bottom / ratio
+                        if abs(actual - expected) <= 4:
+                            return
+                        QTest.qWait(20)
+                    raise AssertionError((actual, expected))
 
                 QTest.qWait(1200)
                 click(45, 15, middle=True)

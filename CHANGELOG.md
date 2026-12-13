@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Rebuilt the dark panels, two-column clock, weather, accessible controls and countdown.
+- Added quick controls, paired-device feedback, display brightness, privacy indicators and automatic playback pause on Bluetooth loss.
+- Unified copied text, files, images, screenshots and drops in a ten-item shelf with pins and ten-second clear undo. Pin updates retain the cached file.
+- Moved lyric transitions to Settings and synchronized six-source lookup with playback. Migrated profiles to schema 5.
+- Added Windows CI checks, native timer diagnostics and a reproducible lyric timing benchmark.
+
 ## 1.1.0
 
 - Serialized Windows Core Audio commands and added speaker controls for mute and unmute. External level and mute changes refresh the island.

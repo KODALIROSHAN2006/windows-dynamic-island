@@ -4,15 +4,11 @@ import asyncio
 import bisect
 import logging
 import math
-import os
 import threading
 import time
-import winsound
 from pathlib import Path
 
 from PySide6.QtCore import (
-    QFileInfo,
-    QMimeData,
     QPointF,
     QRect,
     QRectF,
@@ -25,24 +21,39 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QDesktopServices,
-    QDrag,
     QPainter,
     QPainterPath,
-    QPen,
     QPixmap,
-    QRegion,
 )
 from PySide6.QtWidgets import (
     QApplication,
-    QFileDialog,
-    QFileIconProvider,
     QLineEdit,
     QWidget,
 )
 
-from . import __version__, lyrics, motion, qr, releases, views, weather, windows
+from . import (
+    __version__,
+    gadget,
+    lyrics,
+    monitors,
+    qr,
+    releases,
+    theme,
+    timer_ui,
+    views,
+    weather,
+    windows,
+)
+from .alarm import Alarm
+from .controls import PaintedButton, QuickControls
+from .menu_icon import ICONS, AccessibleMenu, MenuIcon
 from .model import Countdown, Preferences, SearchState, duration
-from .paint import Canvas, AMBER, BLUE, DIM, WHITE
+from .paint import Canvas
+from .playback import PlaybackClock
+from .shadow import Shadow
+from .shelf import ShelfService, text_mime
+from .shelf_sources import ShelfSources
+from .theme import ACCENT, AMBER, DIM, WHITE
 from .workers import Workers
 
 SIZES = {
@@ -59,22 +70,34 @@ SIZES = {
     "IdleBig": (320, 124),
     "TimerBig": (330, 92),
     "TimerSet": (300, 190),
-    "Menu": (312, 340),
-    "Settings": (320, 374),
+    "Menu": (312, 336),
+    "Settings": (360, views.SETTINGS_HEIGHT),
     "Look": (352, 430),
-    "Shelf": (380, 136),
-    "Weather": (340, 190),
+    "Shelf": (380, 226),
+    "Weather": (340, 210),
     "Place": (320, 200),
-    "Qr": (320, 104),
+    "Qr": (320, 134),
     "Update": (320, 170),
-    "Lyrics": (352, 312),
+    "Quick": (326, 132),
     "Loading": (118, 34),
+    "Brightness": (250, 34),
+    "Disconnected": (335, 64),
 }
-COMPACT = set(list(SIZES)[:9]) | {"Loading"}
+LEVEL_FOOTER = 42
+LEVEL_VIEWS = {"Brightness", "Volume"}
+WHEEL_VIEWS = {"Idle", "IdleBig", "Media", "MediaBig", "Timer", "TimerBig"} | LEVEL_VIEWS
+COMPACT = set(list(SIZES)[:9]) | {"Loading", "Brightness", "Disconnected"}
+
+
+PILL_VIEWS = {"Idle", "Media", "Timer", "IdleBig", "MediaBig", "TimerBig"}
+PANELS = {"Quick", "Menu"}
+PANEL_TIME = .15
+FOCUS_PAGES = {"Menu", "Settings", "Look", "Shelf", "MediaBig", "Quick", "TimerSet", "TimerBig"}
 
 
 class Island(QWidget):
     closed = Signal()
+    endpoint_changed = Signal(str, int, bool)
 
     def __init__(self, path, services=True):
         super().__init__(
@@ -95,6 +118,7 @@ class Island(QWidget):
         self.jobs = Workers()
         self.jobs.done.connect(self.completed, Qt.QueuedConnection)
         self.jobs.levels.connect(self.set_levels, Qt.QueuedConnection)
+        self.jobs.latency.connect(self.set_latency, Qt.QueuedConnection)
         self.jobs.progress.connect(self.set_progress, Qt.QueuedConnection)
         self.services = services
         self.view = "Idle"
@@ -115,18 +139,32 @@ class Island(QWidget):
         self.keyboard = -1
         self.held = None
         self.press_at = 0
-        self.drag_path = None
+        self.drag_id = None
         self.drag_slider = None
         self.pull = 0
         self.hidden_until = 0
         self.menu_modal = False
+        self.menu_motion = windows.animations_enabled()
+        self.menu_access = AccessibleMenu(self)
+        self.row_effects = {}
+        self.phase = ""
+        self.battery_sent = set()
+        self.full_sent = False
+        self.panel_transition = False
+        self.outside_down = False
+        self.long_press = QTimer(self, singleShot=True, interval=400)
+        self.long_press.setTimerType(Qt.TimerType.PreciseTimer)
+        self.long_press.timeout.connect(self.open_quick)
+        self.menu_icons = {name: MenuIcon(name, self.update) for name in ICONS}
         self.search = SearchState()
         self.place_msg = "Type a city name"
         self.input = QLineEdit(self)
         self.input.setPlaceholderText("Search for a city")
+        self.input.setFont(theme.font(14))
         self.input.setAccessibleName("Search for a city")
         self.input.setStyleSheet(
-            "QLineEdit {color:white;background:#242428;border:0;border-radius:9px;padding:3px 9px;font:14px 'Segoe UI';selection-background-color:#386f9d;}"
+            f"QLineEdit {{color:{theme.WHITE};background:{theme.FIELD};border:0;border-radius:12px;"
+            f"padding:3px 9px;selection-background-color:{ACCENT};selection-color:{theme.BLACK};}}"
         )
         self.input.hide()
         self.input.textChanged.connect(self.query_changed)
@@ -136,13 +174,38 @@ class Island(QWidget):
         self.leave_timer = QTimer(self, singleShot=True, interval=550)
         self.leave_timer.timeout.connect(self.leave_collapse)
         self.timer = Countdown()
+        self.alarm = Alarm() if services else None
+        self.suspended = False
+        self.dismiss_press = None
         self.minutes = 25
         self.ringing = False
         self.last_ring = 0
+        self.quick_controls = QuickControls(self)
+        self.timer_buttons = (
+            PaintedButton(self, "Stop timer", self.stop_timer),
+            PaintedButton(self, "Pause or resume timer", self.timer.toggle),
+        )
+        self.timer_started = self.now
+        self.timer_transition = 0.
+        self.timer_from = self.resume_panel = ""
+        self.timer_origin = (0., 0.)
         self.audio = {}
+        self.endpoint: monitors.Endpoint | None = None
+        self.endpoint_changed.connect(self.endpoint_volume, Qt.ConnectionType.QueuedConnection)
+        self.privacy: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
+        self.brightness: int | None = None
+        self.bt_output = ""
+        self.last_disconnect = -10.
+        self.output_changed_at = -10.
         self.system = {}
         self.headset = None
         self.media_service = windows.Media()
+        self.playback = PlaybackClock()
+        self.media_revision = 0
+        self.sync_next_report = False
+        self.last_track_at: float | None = None
+        self.output_delay = .15
+        self.plain_lines: list[str] = []
         self.media = {}
         self.media_queue = []
         self.paused_since = 0
@@ -159,16 +222,26 @@ class Island(QWidget):
         self.bubble_speed = 0.0
         self.cover_scale = 1.0
         self.place_row = -1
-        self.art_color = "#d5c2ad"
         self.bands = [0.0] * 5
         self.spectrum_stop = threading.Event()
         self.lines = []
         self.lyric_key = None
         self.line_index = -1
         self.line_changed = self.now
-        self.cursor_lyric = motion.CursorLyric()
+        self.transition_picker = False
         self.input.installEventFilter(self)
-        self.volume_hint = (0, 0)
+        self.volume_preview = {}
+        self.volume_pending = []
+        self.volume_drag = None
+        self.volume_writing = False
+        self.wheel_delta: dict[str, float] = {}
+        self.wheel_zone = ""
+        self.wheel_at = -10.
+        self.brightness_target: int | None = None
+        self.brightness_drag = None
+        self.brightness_after = 0.
+        self.volume_timer = QTimer(self, singleShot=True, interval=35)
+        self.volume_timer.timeout.connect(self.write_volume)
         self.message = ("", "", None)
         self.transient = ""
         self.transient_until = 0
@@ -177,56 +250,166 @@ class Island(QWidget):
         self.report_at = 0
         self.next_weather = 0
         self.weather_revision = 0
-        self.autostart = windows.startup_enabled()
         self.release = {}
         self.update_msg = ""
         self.downloading = False
         self.percent = 0
-        self.shelf_offset = 0
+        self.shelf = ShelfService(self.path.parent)
+        self.cards = self.shelf.list()
+        self.shelf.changed.connect(self.shelf_changed)
+        self.undo_timer = QTimer(self, singleShot=True, interval=10_000)
+        self.undo_timer.timeout.connect(self.shelf.expire_clear)
+        self.undo_timer.timeout.connect(self.update)
+        self.shelf.cleared.connect(self.show_undo)
+        self.shelf.error.connect(self.shelf_error)
+        self.shelf.highlight.connect(self.highlight_drop)
+        # Opening a focusable panel can replace the HWND. Finish OLE first.
+        self.shelf.dropped.connect(self.show_shelf, Qt.QueuedConnection)
+        self.installEventFilter(self.shelf)
+        self.sources = None
+        self.dropping = False
+        self.shelf_message = ""
+        self.weather_motion = windows.animations_enabled()
+        self.click_timer = QTimer(self, singleShot=True)
+        self.click_timer.timeout.connect(lambda: self.shelf.copy(self.copy_id))
+        self.input.setAcceptDrops(False)
         self.icons = {}
         self.busy = set()
         self.next_poll = {}
         self.areas = []
         self.capture = False
-        self.mask_key = None
+        self.contour_key = None
+        self.shade = Shadow(self)
         self.frame = QTimer(self, interval=16)
         self.frame.setTimerType(Qt.PreciseTimer)
         self.frame.timeout.connect(self.tick)
         self.frame.start()
         self.layout_window()
         self.show()
+        if services:
+            if self.pref.startup and not windows.startup_enabled():
+                try:
+                    windows.set_startup(True)
+                except OSError:
+                    logging.getLogger(__name__).exception("Could not enable Start with Windows")
+            if self.pref.shelf:
+                self.shelf.import_files(self.pref.shelf[-10:])
+                self.pref.shelf = []
+                self.save()
+            self.sources = ShelfSources(self.shelf, self.pref.save_text)
+            self.sources.register(int(self.winId()))
+            app = QApplication.instance()
+            app.commitDataRequest.connect(lambda _: self.shelf.flush())
+            self.bind_endpoint()
+            app.aboutToQuit.connect(self.unbind_endpoint)
+            app.aboutToQuit.connect(self.stop_shelf)
+            app.aboutToQuit.connect(self.alarm.stop)
+
+    def host_screen(self):
+        return QApplication.primaryScreen()
+
+    def open_quick(self) -> None:
+        if self.held is not None and self.view in PILL_VIEWS | {"Quick"} and not self.ringing:
+            self.held = None
+            self.pull = self.lean = 0
+            self.go(None if self.view == "Quick" else "Quick")
+
+    def check_outside_click(self) -> None:
+        # Only sample mouse buttons during an open panel. No desktop hook or grab.
+        down = windows.mouse_down()
+        if down and not self.outside_down and self.held is None and not self.dropping:
+            point = self.mapFromGlobal(QCursor.pos())
+            if not self.surface.contains(QPointF(point)):
+                self.go(None)
+        self.outside_down = down
+
+    def finish_animated(self) -> bool:
+        return self.pref.finish_motion and self.menu_motion
+
+    def silence(self):
+        if self.alarm:
+            self.alarm.stop()
+
+    def dismiss_timer(self):
+        self.silence()
+        self.ringing = False
+        self.go(self.resume_panel)
+        self.resume_panel = ""
+
+    def finish_timer(self, woke: bool = False):
+        self.last_ring = self.now
+        if self.phase:
+            previous = self.phase
+            self.phase = "Break" if previous == "Focus" else "Focus"
+            minutes = 5 if self.phase == "Break" else 25
+            self.timer.start(minutes * 60)
+            self.timer_started = self.now
+            self.go(None)
+            self.notify(previous + " complete", f"{self.phase} · {minutes} min")
+        else:
+            self.timer.stop()
+            self.resume_panel = self.panel if self.panel != "TimerBig" else ""
+            self.long_press.stop()
+            self.ringing = True
+            self.message = ("Time’s up", "Click to dismiss", None)
+            self.go(None)
+            self.windowHandle().setFlag(Qt.WindowType.WindowDoesNotAcceptFocus, False)
+            self.activateWindow()
+            self.setFocus()
+        if self.alarm and self.pref.finish_sound and not self.pref.dnd:
+            self.alarm.play(loop=not woke and self.ringing)
+
+    def check_timer(self, resumed: bool = False):
+        if self.alarm:
+            self.alarm.collect()
+        if self.ringing and self.now - self.last_ring >= 60:
+            self.dismiss_timer()
+        if self.timer.total and self.timer.remaining <= 0:
+            self.finish_timer(woke=resumed or self.suspended)
+        elif (self.alarm and self.timer.deadline and self.timer.seconds_left <= 3
+              and not self.pref.dnd and self.pref.finish_sound and not self.suspended):
+            self.alarm.prepare()
+        elif self.alarm and self.timer.total and not self.timer.deadline:
+            self.alarm.cancel_prepare()
 
     @property
     def timer_page(self):
         return "TimerBig" if self.timer.total else "TimerSet"
 
-    def accent(self):
-        return (
-            views.COLORS.get(self.pref.accent, self.art_color)
-            if self.pref.accent != "Artwork"
-            else self.art_color
-        )
+    def level_footer(self) -> bool:
+        return (self.view in {"IdleBig", "MediaBig", "TimerBig"} and bool(self.wheel_zone)
+                and self.transient == self.wheel_zone and self.now < self.transient_until
+                and not self.pref.dnd)
 
     def content_size(self):
         w, h = SIZES[self.view]
+        if self.level_footer():
+            h += LEVEL_FOOTER
+        if any(self.privacy):
+            if self.view in ("Idle", "Media", "Timer"):
+                w += 24
+            elif self.view in ("IdleBig", "MediaBig", "TimerBig"):
+                h += 24
         if self.view == "Place":
-            h = max(157, 120 + 44 * len(self.search.results))
-        if self.view == "MediaBig" and self.pref.lyrics and self.lines:
+            h = max(157, 134 + 46 * len(self.search.results))
+        if self.view == "MediaBig" and self.pref.lyrics and (self.lines or self.plain_lines):
             h += 84
         if self.view == "Media" and self.lines:
             w = max(w, min(390, 80 + len(self.current_lyric()[1][1]) * 7))
         if self.view == "Menu" and not self.pref.weather:
-            h -= 40
+            h -= 46
+        if self.view == "TimerSet" and not self.pref.presets:
+            h -= 42
         if self.view == "Update" and self.release.get("tag_name"):
             h = 216
         if self.view == "Look":
-            h = 102 + 34 * len(views.LOOK) + (61 if self.look_tiles else 0) + 76
+            h = 128 + 46 * len(views.LOOK) + (61 if self.look_tiles else 0) + 16
         return w, h
 
     def target_size(self):
         w, h = self.content_size()
         if self.view not in COMPACT:
-            available = QApplication.primaryScreen().availableGeometry().height()
+            available = self.host_screen().availableGeometry().height()
             h = min(
                 h, max(40, int((available - self.pref.gap - 8) * 100 / self.pref.scale))
             )
@@ -238,15 +421,21 @@ class Island(QWidget):
         parts = []
         if self.timer.total and self.view != "Timer":
             parts.append((duration(self.timer.remaining), "TimerBig", 82))
-        if self.pref.shelf:
-            parts.append(("▱ " + str(len(self.pref.shelf)), "Shelf", 52))
         return parts
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.shade.show()
+
+    def hideEvent(self, event):
+        self.shade.hide()
+        super().hideEvent(event)
+
     def shell_outline(self, width, height, scale, bubble_width, split):
-        """Build the window mask and visible rim from the same droplet contour."""
+        """Use the alpha contour for both the surface and its shadow."""
         shell = QPainterPath()
-        radius = min(height / 2, 35 * scale)
-        shell.addRoundedRect(QRectF(0.5, 0.5, width - 1, height - 1), radius, radius)
+        radius = min(height / 2, width / 2, theme.PANEL_RADIUS * scale)
+        shell.addRoundedRect(QRectF(0, 0, width, height), radius, radius)
         bubble = QRectF()
         if bubble_width < 1:
             return shell, bubble
@@ -282,7 +471,7 @@ class Island(QWidget):
         return shell.united(lobe), bubble
 
     def layout_window(self):
-        screen = QApplication.primaryScreen().geometry()
+        screen = self.host_screen().geometry()
         scale = self.pref.scale / 100
         parts = self.bubble_parts()
         if parts:
@@ -293,12 +482,6 @@ class Island(QWidget):
         self.bubble_split = min(1, total / max(1, full_width))
         w, h = self.visual_w * scale, self.visual_h * scale
         left = round((screen.width() - w) / 2 + self.lean) + screen.left()
-        if self.ringing:
-            left += round(
-                3
-                * math.sin(self.now * 40)
-                * max(0, 1 - (self.now - self.last_ring) * 1.8)
-            )
         geom = QRect(
             left,
             screen.top() + self.pref.gap,
@@ -309,20 +492,37 @@ class Island(QWidget):
             self.setGeometry(geom)
         self.sx = w / self.target_size()[0]
         self.sy = h / self.target_size()[1]
+        if self.view == "TimerBig":
+            for x, button in zip((18, 86), self.timer_buttons):
+                button.setGeometry(round(x * self.sx), round(18 * self.sy),
+                                   round(56 * self.sx), round(56 * self.sy))
+        self.page_scroll = min(self.page_scroll, self.content_size()[1] - self.target_size()[1])
+        if self.view == "Menu":
+            factor = self.sy
+            self.menu_access.setGeometry(round(8*self.sx), round((45-self.page_scroll)*factor),
+                                         round(296*self.sx), round(46*len(self.menu_access.actions())*factor))
+            if getattr(self, "_menu_scale", None) != self.pref.scale:
+                self._menu_scale = self.pref.scale
+                self.menu_access.setStyleSheet(
+                    "QMenu{padding:0;border:0} QMenu::item{padding:0;"
+                    f"width:{round(296*scale)}px;height:{round(46*scale)}px;}}"
+                )
         if self.view == "Place":
+            if self.input.font().pixelSize() != round(14 * scale):
+                self.input.setFont(theme.font(round(14 * scale)))
             self.input.setGeometry(
                 round(15 * self.sx),
-                round((31 - self.page_scroll) * self.sy),
+                round((40 - self.page_scroll) * self.sy),
                 round(290 * self.sx),
                 max(1, round(34 * self.sy)),
             )
-        key = (round(w), round(h), round(total), full_width, scale)
-        if key != self.mask_key:
-            self.outline, self.bubble_rect = self.shell_outline(
+        key = (round(w, 2), round(h, 2), round(total, 2), full_width, scale)
+        if key != self.contour_key:
+            self.surface, self.bubble_rect = self.shell_outline(
                 w, h, scale, total, self.bubble_split
             )
-            self.setMask(QRegion(self.outline.toFillPolygon().toPolygon()))
-            self.mask_key = key
+            self.contour_key = key
+        self.shade.sync(self, self.surface)
 
     def save(self):
         try:
@@ -335,12 +535,18 @@ class Island(QWidget):
     def change(self, key, value):
         setattr(self.pref, key, value)
         self.save()
+        if (key == "dnd" and value) or (key == "finish_sound" and not value):
+            self.silence()
+        if key == "dnd":
+            if value and self.transient in ("Volume", "Brightness", "Headset", "Disconnected", "Charge"):
+                self.transient = ""
+            self.notify("Do Not Disturb " + ("on" if value else "off"), view="Focus")
         if key in ("weather", "place"):
             self.weather_revision += 1
             self.next_weather = 0
             self.report = None
             self.weather_msg = "Getting the forecast…"
-        if key in ("lyrics", "sources"):
+        if key == "lyrics":
             self.load_lyrics()
         self.update()
 
@@ -353,15 +559,12 @@ class Island(QWidget):
             else values[0],
         )
 
-    def source_toggle(self, name):
-        sources = list(self.pref.sources)
-        if name in sources:
-            if len(sources) == 1:
-                return
-            sources.remove(name)
-        else:
-            sources.append(name)
-        self.change("sources", sources)
+    def pick_transition(self) -> None:
+        self.transition_picker = True
+        self.keyboard = -1
+        self.page_scroll = 0
+        self.hits = []
+        self.update()
 
     def set_slider(self, key):
         lo, hi, step = (85, 130, 5) if key == "scale" else (0, 24, 2)
@@ -378,28 +581,74 @@ class Island(QWidget):
         )
         self.update()
 
-    def toggle_startup(self):
-        try:
-            windows.set_startup(not self.autostart)
-            self.autostart = windows.startup_enabled()
-        except OSError:
-            self.alert("Could not change startup settings")
-
     def switch(self, view):
         if view == self.view:
             return
         old_height = self.target_size()[1]
+        self.long_press.stop()
+        self.panel_transition = view in PANELS or self.view in PANELS
+        if self.view == "Quick":
+            self.quick_controls.hide()
+        if view in PANELS:
+            self.leave_timer.stop()
+            self.outside_down = windows.mouse_down()
+        if self.panel == "Place":
+            self.input.setVisible(view == "Place")
+            if view == "Place":
+                self.input.setFocus()
+        if view not in WHEEL_VIEWS or (view not in LEVEL_VIEWS and view != self.view):
+            self.wheel_delta.clear()
+            self.wheel_zone = ""
+        if view != "Quick":
+            self.brightness_drag = None
+        self.timer_from = self.view
+        self.timer_origin = (self.visual_w, self.visual_h)
+        self.timer_transition = 0.
+        if self.menu_motion:
+            if {view, self.view} == {"Timer", "TimerBig"}:
+                self.timer_transition = timer_ui.RESIZE
+            elif self.ringing and self.view in ("Timer", "TimerBig") and self.finish_animated():
+                self.timer_transition = timer_ui.FADE
+        focus_overlays = ("Volume", "Timer", "Notice", "Disconnected")
+        if view in focus_overlays or self.view in focus_overlays:
+            # Accept keyboard focus on click without activating the HUD on external changes.
+            self.windowHandle().setFlag(
+                Qt.WindowDoesNotAcceptFocus,
+                view not in FOCUS_PAGES and view not in ("Volume", "Place", "Timer", "Disconnected") and not self.ringing,
+            )
+        self.setToolTip("")
         self.view = view
+        for button in self.timer_buttons:
+            button.setVisible(view == "TimerBig")
+        if view == "Quick":
+            self.setAccessibleName("Quick Actions")
+        elif view == "TimerBig":
+            self.setAccessibleName("Timer. Stop timer or pause and resume with Space")
+        elif view == "Timer":
+            self.setAccessibleName("Timer. Click to expand")
+        elif self.ringing:
+            self.setAccessibleName("Time’s up. Click to dismiss")
+        else:
+            self.setAccessibleName("Dynamic Island")
+        self.row_effects.clear()
+        if view == "Menu":
+            self.menu_access.sync(self, views.menu_rows(self))
+        self.menu_access.setVisible(view == "Menu")
         self.page_scroll = 0
         self.growing = self.target_size()[1] >= old_height
         if self.frame.isActive():
             self.frame.setInterval(16)
-        self.changed = self.now
+        self.changed = time.monotonic() if self.panel_transition else self.now
         self.keyboard = -1
         self.hits = []
         self.update()
 
     def go(self, page):
+        self.transition_picker = False
+        if page and self.ringing:
+            self.silence()
+            self.ringing = False
+            self.resume_panel = ""
         self.leave_timer.stop()
         self.demo_view = None
         if page == "Look":
@@ -410,8 +659,22 @@ class Island(QWidget):
             self.input.hide()
             self.setWindowFlag(Qt.WindowDoesNotAcceptFocus, True)
             self.show()
+        if self.panel in FOCUS_PAGES and page != self.panel:
+            self.setWindowFlag(Qt.WindowDoesNotAcceptFocus, True)
+            self.show()
         self.transient = ""
         self.panel = page or ""
+        if page == "Weather":
+            self.weather_motion = windows.animations_enabled()
+        if page in FOCUS_PAGES:
+            self.menu_motion = windows.animations_enabled()
+        if page in ("Shelf", "MediaBig", "Quick"):
+            self.next_poll["audio"] = 0
+        if page in FOCUS_PAGES:
+            self.setWindowFlag(Qt.WindowDoesNotAcceptFocus, False)
+            self.show()
+            self.activateWindow()
+            self.setFocus()
         if page == "Place":
             self.search.begin()
             self.input.blockSignals(True)
@@ -433,11 +696,17 @@ class Island(QWidget):
     def resolve(self):
         if self.demo_view:
             view = self.demo_view
+        elif self.transient == "Disconnected" and self.now < self.transient_until:
+            view = "Disconnected"
+        elif self.transient == "Headset" and self.headset and self.now < self.transient_until:
+            view = "Headset"
         elif self.panel:
             view = self.panel
         elif self.ringing:
             view = "Notice"
-        elif self.transient and self.now < self.transient_until:
+        elif self.volume_drag:
+            view = "Volume"
+        elif self.transient and self.transient != "Headset" and self.now < self.transient_until:
             view = self.transient
         elif self.downloading:
             view = "Loading"
@@ -456,8 +725,7 @@ class Island(QWidget):
 
     def open_main(self):
         if self.ringing:
-            self.ringing = False
-            self.go(None)
+            self.dismiss_timer()
         elif self.panel:
             self.go(None)
         elif self.view == "Notice" and self.message[2]:
@@ -474,14 +742,23 @@ class Island(QWidget):
             )
 
     def notify(self, title, detail="", action=None, view="Notice", seconds=3):
-        if self.ringing:
+        if self.view in ("Headset", "Disconnected") and view in ("Volume", "Toast", "Brightness"):
+            return
+        if self.ringing or (self.pref.dnd and view in ("Charge", "Toast", "Headset", "Volume", "Brightness", "Disconnected")):
             return
         self.message = (title, detail, action)
+        if view == self.view == "Headset":
+            self.changed = self.now  # A second device can replace a still-visible popup.
         self.transient = view
         self.transient_until = self.now + seconds
         self.resolve()
 
     def alert(self, title, detail=""):
+        if self.view == "Quick":
+            from PySide6.QtWidgets import QToolTip
+
+            QToolTip.showText(self.mapToGlobal(self.rect().bottomLeft()), title, self)
+            return
         self.go(None)
         self.notify(title, detail)
 
@@ -491,12 +768,17 @@ class Island(QWidget):
     def set_minutes(self, value):
         self.minutes = min(99, max(1, value))
 
-    def start_timer(self, seconds):
+    def start_timer(self, seconds: float, pomodoro: bool = False):
+        self.silence()
+        self.phase = "Focus" if pomodoro else ""
         self.ringing = False
+        self.now = self.timer_started = time.monotonic()
         self.timer.start(seconds)
         self.go(None)
 
     def stop_timer(self):
+        self.silence()
+        self.phase = ""
         self.timer.stop()
         self.ringing = False
         self.go(None)
@@ -569,23 +851,16 @@ class Island(QWidget):
         self.now = time.monotonic()
         dt = min(0.08, self.now - self.last_frame)
         self.last_frame = self.now
-        if self.timer.total and self.timer.remaining <= 0:
-            self.timer.stop()
-            self.go(None)
-            self.ringing = True
-            self.message = ("Time’s up", "Click to dismiss", None)
-        if self.ringing and self.now - self.last_ring >= 1.5:
-            self.last_ring = self.now
-            if self.services:
-                winsound.PlaySound(
-                    "SystemExclamation", winsound.SND_ALIAS | winsound.SND_ASYNC
-                )
+        if self.view in PANELS:
+            self.check_outside_click()
+        self.flush_wheel()
+        self.check_timer()
         if self.services:
             self.poll()
         self.resolve()
         if not self.capture:
             hidden = (
-                self.now < self.hidden_until or getattr(self, "full", False)
+                self.now < self.hidden_until
             ) and not self.ringing
             if hidden and self.isVisible():
                 self.hide()
@@ -596,11 +871,15 @@ class Island(QWidget):
             rubber = 96 * (1 - 1 / (1 + self.pull * 0.9 / 96))
             th += rubber
             tw += rubber * 0.40
-        elif self.view in COMPACT and self.underMouse():
-            factor = 0.93 if self.held is not None else 1.07
+        elif (self.menu_motion and self.view in COMPACT and self.underMouse() and not self.volume_drag
+              and (self.view != "Timer" or not self.timer_transition)):
+            factor = .97 if self.held is not None else 1.03
             tw *= factor
             th *= factor
         target_bubble = sum(width for _, _, width in self.bubble_parts())
+        if not self.menu_motion:
+            self.bubble_width, self.bubble_speed = target_bubble, 0.
+            self.cover_scale = 1.0 if self.media.get("playing") else .82
         self.bubble_speed += (
             (target_bubble - self.bubble_width) * 280 - self.bubble_speed * 26
         ) * dt
@@ -613,7 +892,30 @@ class Island(QWidget):
             if handle != self.frame_handle:
                 windows.disable_frame(handle)
                 self.frame_handle = handle
-        kw, dw, kh, dh = (330, 22, 220, 22) if self.growing else (260, 27, 400, 33)
+                if self.sources:
+                    self.sources.register(handle)
+        kw, dw, kh, dh = (330, 27, 220, 23) if self.growing else (260, 27, 400, 33)
+        if self.panel_transition:
+            t = min(1., max(0., (self.now - self.changed) / PANEL_TIME))
+            ease = 1 - (1 - t) ** 3 if self.menu_motion else 1.
+            start_w, start_h = self.timer_origin
+            self.visual_w = start_w + (tw - start_w) * ease
+            self.visual_h = start_h + (th - start_h) * ease
+            self.vw = self.vh = dt = 0.
+            if t == 1:
+                self.panel_transition = False
+        elif self.timer_transition:
+            t = min(1., max(0., (self.now - self.changed) / self.timer_transition))
+            ease = t * t * (3 - 2 * t)
+            start_w, start_h = self.timer_origin
+            self.visual_w = start_w + (tw - start_w) * ease
+            self.visual_h = start_h + (th - start_h) * ease
+            self.vw = self.vh = dt = 0.
+            if t == 1:
+                self.timer_transition = 0.
+        elif not self.menu_motion:
+            self.visual_w, self.visual_h = tw, th
+            self.vw = self.vh = 0
         while dt > 0:
             step = min(dt, 1 / 240)
             self.vw += ((tw - self.visual_w) * kw - self.vw * dw) * step
@@ -622,7 +924,6 @@ class Island(QWidget):
             self.visual_h += self.vh * step
             dt -= step
         self.layout_window()
-        self.cursor_text()
         moving = max(abs(self.vw), abs(self.vh), abs(self.bubble_speed)) > 1
         idle = self.view in (
             "Idle",
@@ -635,11 +936,11 @@ class Island(QWidget):
             "Menu",
             "Shelf",
             "Update",
-            "Lyrics",
         )
         self.frame.setInterval(
             80
-            if idle and not moving and self.now - self.changed > 0.5 and not self.held
+            if idle and self.view not in PANELS and not moving and self.now - self.changed > 0.5 and not self.held
+            and self.brightness_target is None and self.now - self.wheel_at > .4
             else 16
         )
         self.update()
@@ -665,28 +966,55 @@ class Island(QWidget):
         self.next_poll[key] = self.now + seconds
         return True
 
+    def nativeEvent(self, event_type, message):
+        if event_type == b"windows_generic_MSG" and hasattr(self, "next_poll"):
+            from ctypes.wintypes import MSG
+
+            msg = MSG.from_address(int(message))
+            if msg.message == 0x0218:  # WM_POWERBROADCAST
+                self.next_poll["system"] = 0
+                if msg.wParam == 4:
+                    self.suspended = True
+                    self.silence()
+                    self.shelf.flush()
+                elif msg.wParam in (7, 18):
+                    self.suspended = False
+                    self.now = time.monotonic()
+                    self.invalidate_media()
+                    self.check_timer(resumed=True)
+                    if self.sources:
+                        self.sources.restart()
+            elif msg.message == 0x02B1 and msg.wParam == 8 and self.sources:
+                self.sources.restart()  # WTS_SESSION_UNLOCK
+            elif msg.message in (0x0011, 0x0016):
+                self.shelf.flush()
+        return super().nativeEvent(event_type, message)
+
     def poll(self):
-        if self.due("fullscreen", 0.5):
-            self.full = (
-                self.pref.fullscreen
-                and not self.capture
-                and windows.fullscreen(int(self.winId()))
-            )
-        if self.due("audio", 0.2):
-            self.job("audio", windows.audio_state, self.on_audio)
+        if self.pref.privacy_dots and self.due("privacy", 2):
+            self.job("privacy", monitors.privacy, self.on_privacy)
+        self.poll_brightness()
+        if self.audio and self.due("connections", .75):
+            self.job("connections", windows.connected_bluetooth, self.on_connections)
+        if not self.volume_preview and self.due("audio", 0.2):
+            source = self.volume_source()
+            self.job("audio", lambda: windows.audio_state(source), self.on_audio)
         if self.due("system", 3):
             self.job("system", windows.status, self.on_system)
-        if self.due("headset", 30) and self.audio:
+        if self.due("headset", 5) and self.audio:
             device = self.audio["device"]
             self.job(
                 "headset",
                 lambda: asyncio.run(windows.headset(device)),
                 lambda r, e: self.on_headset(device, r, e),
             )
+        if self.media_service.changed.is_set():
+            self.media_service.changed.clear()
+            self.next_poll["media"] = 0
         if self.media_queue and "media" not in self.busy:
             action, arg = self.media_queue.pop(0)
             self.read_media(action, arg)
-        elif self.due("media", 1):
+        elif self.due("media", .2 if self.media else .4):
             self.read_media()
         if (
             self.pref.weather
@@ -714,35 +1042,145 @@ class Island(QWidget):
 
             self.job("weather", lambda: weather.forecast(place), forecast_done)
 
+    def bind_endpoint(self) -> None:
+        self.unbind_endpoint()
+        try:
+            self.endpoint = monitors.Endpoint(self.endpoint_changed.emit)
+        except (OSError, AttributeError, RuntimeError):
+            self.endpoint = None
+
+    def unbind_endpoint(self) -> None:
+        if self.endpoint:
+            self.endpoint.close()
+            self.endpoint = None
+
+    def endpoint_volume(self, name: str, volume: int, muted: bool) -> None:
+        if self.jobs.closing or name != self.audio.get("device"):
+            return
+        self.audio.update(volume=volume, muted=muted)
+        if self.pref.level_popups and not self.volume_drag and self.now - self.wheel_at >= 1.5:
+            self.notify("Volume", view="Volume", seconds=1.5)
+
+    def poll_brightness(self) -> None:
+        # Serialize WMI reads and writes so an older poll cannot undo a drag.
+        if "brightness" in self.busy or self.now < self.brightness_after:
+            return
+        target = self.brightness_target
+        if target is None:
+            if self.brightness_drag or not self.due("brightness", .6 if self.brightness is not None else 20):
+                return
+        else:
+            self.brightness_target = None
+            self.brightness_after = self.now + .05
+            self.next_poll["brightness"] = self.now + .6
+        screen = self.host_screen().name()
+
+        def done(level, error):
+            if self.brightness_target is None and not self.brightness_drag:
+                self.on_brightness(level, error, written=target is not None)
+
+        self.job("brightness", lambda: monitors.brightness(screen, target), done)
+
+    def on_brightness(self, level: int | None, error, *, written=False) -> None:
+        previous, self.brightness = self.brightness, level
+        if level is None:
+            if self.transient == "Brightness":
+                self.transient = ""
+                self.resolve()
+            return
+        if (not written and previous is not None and previous != level and self.pref.level_popups
+                and self.now - self.wheel_at >= 1.5):
+            self.notify("Brightness", view="Brightness", seconds=1.5)
+
+    def set_brightness(self, value: int) -> None:
+        if self.brightness is not None:
+            self.brightness_target = self.brightness = max(0, min(100, value))
+            self.update()
+
+    def drag_brightness(self, x: float) -> None:
+        rect = self.brightness_drag
+        self.set_brightness(round(100 * (x - rect.left()) / rect.width()))
+
+    def on_privacy(self, apps, error) -> None:
+        if apps is not None:
+            self.privacy = apps
+
+    def on_connections(self, names: set[str], error) -> None:
+        if error or names is None:
+            return
+        device = self.audio.get("device", "")
+        old = self.bt_output
+        active = next((name for name in names if name.casefold() in device.casefold()), "")
+        if old and old not in names:
+            self.bt_output = ""
+            self.on_headset(device, None, None)
+            if self.now - self.last_disconnect >= 2:
+                self.last_disconnect = self.now
+                playing = self.pref.auto_pause and self.media.get("playing")
+                source = self.media.get("source")
+                if playing:
+                    self.media_action("pause", source)
+                if not self.pref.dnd:
+                    action = (lambda: self.resume_audio(source)) if playing else None
+                    self.notify("Headset disconnected", old, action, view="Disconnected", seconds=4)
+        if old and not active and self.now - self.output_changed_at > 2:
+            self.bt_output = ""
+        if active:
+            self.bt_output = active
+            if not self.headset:
+                self.on_headset(device, (active, None), None)
+                self.next_poll["headset"] = 0
+
+    def resume_audio(self, source: str | None) -> None:
+        self.transient = ""
+        self.resolve()
+        self.media_action("play", source)
+
     def on_audio(self, data, error):
         if not data:
             return
         old, self.audio = self.audio, data
         if old and old["device"] != data["device"]:
             self.spectrum_stop.set()
-            self.headset = None
+            self.output_delay = .15
+            if self.services:
+                self.bind_endpoint()
+            self.output_changed_at = self.now
+            self.next_poll["connections"] = 0
+            self.on_headset(data["device"], None, None)
             self.next_poll["headset"] = 0
-            self.notify("Audio output changed", data["device"])
-        elif old and (data["volume"], data["muted"]) != (old["volume"], old["muted"]):
-            self.volume_hint = (self.now + 1.6, data["volume"])
-            self.notify("Volume", view="Volume", seconds=1.6)
+            if not self.bt_output and self.pref.bluetooth and not self.pref.dnd:
+                self.notify("Audio output changed", data["device"])
+        elif (old and not self.endpoint and self.now - self.wheel_at >= 1.5
+              and (data["volume"], data["muted"]) != (old["volume"], old["muted"])):
+            self.notify("Volume", view="Volume", seconds=1.5)
 
     def on_system(self, data, error):
         if not data:
             return
         old, self.system = self.system, data
+        charge = data.get("charge")
+        full = False
+        if not charge or not charge[0] or charge[1] < 95:
+            self.full_sent = False
+        elif charge[1] >= 100 and not self.full_sent:
+            self.full_sent = full = True
+            if self.pref.battery and not self.pref.dnd:
+                self.notify("Battery full, unplug", view="Charge", seconds=2)
         if not old:
             return
-        if data["charge"] and old["charge"] and data["charge"][0] != old["charge"][0]:
+        if data["charge"] and old["charge"]:
             plugged, pct = data["charge"]
-            self.notify(
-                ("Charging" if plugged else "On battery") + f"   {pct}%", view="Charge"
-            )
-        if data["focus"] is not None and data["focus"] != old["focus"]:
-            self.notify(
-                "☾   Do Not Disturb " + ("on" if data["focus"] else "off"), view="Focus"
-            )
-        if self.pref.network:
+            was_plugged, previous = old["charge"]
+            if (plugged or was_plugged) and pct > previous:
+                self.battery_sent = {n for n in self.battery_sent if n >= pct}
+            crossed = {n for n in (20, 10) if previous > n >= pct and not plugged}
+            low = crossed - self.battery_sent
+            self.battery_sent.update(crossed)
+            if not full and self.pref.battery and (low or plugged != was_plugged):
+                label = "Low battery" if low else "Charging" if plugged else "On battery"
+                self.notify(f"{label}   {pct}%", view="Charge", seconds=2)
+        if self.pref.network and not self.pref.dnd:
             if data["network"] != old["network"]:
                 self.notify(*data["network"])
             if data["vpn"] != old["vpn"]:
@@ -754,30 +1192,63 @@ class Island(QWidget):
     def on_headset(self, device, data, error):
         if self.audio.get("device") != device or error:
             return
+        if not data and self.bt_output and self.bt_output.casefold() in device.casefold():
+            data = (self.bt_output, None)
         old, self.headset = self.headset, data
-        if data and (not old or any(old[1] > level >= data[1] for level in (10, 20))):
-            self.notify(
-                data[0],
-                ("Low battery" if data[1] <= 20 else "Connected") + f"  ·  {data[1]}%",
-                view="Headset",
-            )
+        if not data and self.transient == "Headset":
+            self.transient = ""
+            self.resolve()
+        if not data or not self.pref.bluetooth:
+            return
+        name, pct = data
+        low = pct is not None and pct <= 20
+        crossed = old and old[1] is not None and pct is not None and any(
+            old[1] > threshold >= pct for threshold in (10, 20))
+        if not old or old[0] != name or crossed:
+            detail = "Low battery" if low else "Connected"
+            if pct is not None:
+                detail += f"  ·  {pct}%"
+            self.notify(name, detail, view="Headset", seconds=gadget.STAY)
+
+    def invalidate_media(self) -> None:
+        self.media_revision += 1
+        self.sync_next_report = True
+        self.next_poll["media"] = 0
 
     def media_action(self, action, arg=None):
+        if action == "seek":
+            self.playback.seek(arg, time.monotonic())
+        self.invalidate_media()
         if action in ("previous", "next"):
             self.skip_direction = -1 if action == "previous" else 1
             self.skip_at = self.now
         self.media_queue.append((action, arg))
 
     def read_media(self, action="read", arg=None):
+        revision = self.media_revision
+
         def done(data, error):
+            if revision != self.media_revision:
+                return
             if error:
-                if action != "read":
+                if action != "read" and not (action == "pause" and self.pref.dnd):
                     self.alert("Media control unavailable")
                 return
+            if data:
+                track = (data["source"], data["title"], data["artist"])
+                if not self.playback.report(
+                    track, data["at"], data.get("stamp", data["at"]), data["position"],
+                    data["playing"], data.get("rate", 1.), data.get("buffering", False),
+                    self.sync_next_report,
+                ):
+                    return
+            else:
+                self.playback = PlaybackClock()
+            self.sync_next_report = False
             old, self.media = self.media, data or {}
-            if self.media.get("playing"):
-                self.paused_since = self.now
-            elif old.get("playing") or (not old and self.media):
+            # A paused session discovered at startup is not a new track event.
+            stale = not old and self.timer.total and not self.media.get("playing")
+            if self.media.get("playing") or old.get("playing") or (not old and self.media and not stale):
                 self.paused_since = self.now
             key = lambda m: (m.get("source"), m.get("title"), m.get("artist"))
             if key(old) != key(self.media):
@@ -786,26 +1257,22 @@ class Island(QWidget):
                 self.art = QPixmap()
                 if self.media.get("art"):
                     self.art.loadFromData(self.media["art"])
-                    if not self.art.isNull():
-                        self.art_color = (
-                            self.art.toImage()
-                            .scaled(1, 1, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-                            .pixelColor(0, 0)
-                            .lighter(155)
-                            .name()
-                        )
                 self.load_lyrics()
                 if self.media.get("title"):
-                    self.notify(self.media["title"], self.media["artist"], view="Toast")
+                    self.track_notice()
+            elif self.media and abs(self.media["length"] - old.get("length", 0)) > 3:
+                self.load_lyrics()
             if action == "cycle" and self.media:
                 self.notify("Media source", self.media["source"])
             if self.panel == "MediaBig" and not self.media:
                 self.go("IdleBig")
             if self.media.get("playing") and self.due("spectrum", 6):
                 self.spectrum_stop.clear()
+                device = self.audio.get("device", "")
                 self.job(
                     "spectrum",
-                    lambda: windows.spectrum(self.spectrum_stop, self.jobs.levels.emit),
+                    lambda: windows.spectrum(self.spectrum_stop, self.jobs.levels.emit,
+                                             lambda delay: self.jobs.latency.emit(device, delay)),
                     lambda r, e: None,
                 )
             if not self.media.get("playing"):
@@ -816,33 +1283,50 @@ class Island(QWidget):
             "media", lambda: asyncio.run(self.media_service.run(action, arg)), done
         )
 
+    def track_notice(self) -> None:
+        previous, self.last_track_at = self.last_track_at, self.now
+        busy = self.transient and self.transient != "Toast" and self.now < self.transient_until
+        if (previous is None or self.now - previous < 1 or busy or self.ringing
+                or self.pref.dnd or self.panel or self.volume_drag):
+            return
+        self.notify(self.media["title"], self.media["artist"], view="Toast", seconds=2)
+
+    def set_latency(self, device: str, delay: float) -> None:
+        if device == self.audio.get("device"):
+            self.output_delay = delay
+
     def set_levels(self, levels):
         self.bands = levels
 
     def load_lyrics(self):
         m = self.media
         self.lines = []
+        self.plain_lines = []
+        self.line_index = -1
         key = (
             m.get("title"),
             m.get("artist"),
-            tuple(self.pref.sources),
             self.pref.lyrics,
+            m.get("length", 0),
         )
         self.lyric_key = key
         if self.services and self.pref.lyrics and key[0] and key[1]:
 
             def done(r, e):
                 if self.lyric_key == key:
-                    self.lines = r or []
+                    self.lines, plain = r or ([], "")
+                    self.plain_lines = plain.splitlines()
 
             self.jobs.submit(
-                lambda: lyrics.lyrics(key[0], key[1], m["length"], key[2]), done
+                lambda: lyrics.lyrics(key[0], key[1], key[3]), done
             )
 
     def position(self):
         m = self.media
         if self.scrubbing and self.seek_preview is not None:
             return self.seek_preview
+        if self.playback.track:
+            return max(0., min(m.get("length") or float("inf"), self.playback.position(self.now)))
         return min(
             m.get("length", 0),
             m.get("position", 0)
@@ -851,6 +1335,8 @@ class Island(QWidget):
 
     def current_lyric(self):
         pos = self.position()
+        if self.bt_output or self.headset:
+            pos -= self.output_delay * self.media.get("rate", 1.)
         i = bisect.bisect_right(self.lines, pos, key=lambda item: item[0]) - 1
         line = lambda j: self.lines[j][1] if 0 <= j < len(self.lines) else ""
         if i != self.line_index:
@@ -870,26 +1356,6 @@ class Island(QWidget):
             max(0, min(1, (pos - start) / max(0.1, end - start))),
         )
 
-    def cursor_text(self):
-        if (
-            self.pref.cursor == "Off"
-            or not self.lines
-            or not self.media.get("playing")
-            or self.underMouse()
-            or not self.isVisible()
-            or self.capture
-        ):
-            self.cursor_lyric.hide()
-            return
-        _, lines, p = self.current_lyric()
-        text = lines[1]
-        if not text:
-            self.cursor_lyric.hide()
-            return
-        point = QCursor.pos()
-        screen = QApplication.screenAt(point) or QApplication.primaryScreen()
-        self.cursor_lyric.follow(text, p, self.pref.cursor, point, screen.geometry())
-
     def seek(self):
         length = self.media.get("length", 0)
         if length > 0:
@@ -900,15 +1366,17 @@ class Island(QWidget):
 
     def leave_collapse(self):
         if (
-            not self.underMouse()
+            not self.dropping
+            and not self.underMouse()
             and not self.menu_modal
+            and self.keyboard < 0
             and not (self.panel == "Place" and self.input.hasFocus())
         ):
             self.go(None)
 
     def leaveEvent(self, event):
         self.pointer = QPointF(-100, -100)
-        if self.panel:
+        if self.panel and self.view not in PANELS | {"Headset", "Disconnected"}:
             self.leave_timer.start()
 
     def enterEvent(self, event):
@@ -921,42 +1389,45 @@ class Island(QWidget):
         p.setCompositionMode(QPainter.CompositionMode_SourceOver)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.fillPath(
-            self.outline,
-            QColor("#000000"),
-        )
+        p.fillPath(self.surface, QColor(theme.BLACK))
         p.scale(self.sx, self.sy)
         w, h = self.target_size()
-        radius = min(35, h / 2)
+        radius = min(theme.PANEL_RADIUS, h / 2)
         path = QPainterPath()
-        path.addRoundedRect(QRectF(0.65, 0.65, w - 1.3, h - 1.3), radius, radius)
+        path.addRoundedRect(QRectF(0, 0, w, h), radius, radius)
         p.save()
         p.setClipPath(path)
-        if self.panel:
+        if self.panel_transition:
+            t = min(1., max(0., (self.now - self.changed) / PANEL_TIME))
+            p.setOpacity(1 - (1 - t) ** 3)
+        elif self.panel and self.view not in PANELS and self.view not in ("Headset", "Disconnected", "TimerBig"):
             fade = min(1, (self.now - self.changed) / 0.19)
             p.setOpacity(max(0.08, fade))
-            p.translate((1 - fade) * 11, 0)
+            if self.menu_motion:
+                p.translate((1 - fade) * 11, 0)
         c = Canvas(self, p)
         self.hits = []
         p.translate(0, -self.page_scroll)
-        if self.view in ("Settings", "Look"):
-            c.box(10, 31, w - 20, c.h - 40, "#18181b", 15)
-            c.box(11, 32, w - 22, c.h - 42, "#111114", 14)
+        footer = self.level_footer()
+        if footer:
+            c.h -= LEVEL_FOOTER
         views.draw(self, c)
+        if footer:
+            views.level_popup(self, c, self.wheel_zone, h - LEVEL_FOOTER)
+        elapsed = self.now - self.wheel_at
+        if self.wheel_zone and self.view in WHEEL_VIEWS and self.menu_motion and 0 <= elapsed < .4:
+            x = 0 if self.wheel_zone == "Brightness" else w / 2
+            c.box(x, 0, w / 2, h, theme.alpha(WHITE, .08 * (1 - elapsed / .4)))
+        if self.dropping:
+            p.fillPath(path, theme.alpha(ACCENT, .15))
         if 0 <= self.keyboard < len(self.hits):
-            p.setBrush(Qt.NoBrush)
-            p.setPen(QPen(QColor(BLUE), 1))
-            p.drawRoundedRect(self.hits[self.keyboard][0], 6, 6)
+            rect = self.hits[self.keyboard][0].translated(0, self.page_scroll)
+            c.focus_ring(rect, 17 if self.hits[self.keyboard][1] == "Back" else 15)
+        elif self.view == "Place" and self.input.hasFocus() and self.place_row < 0:
+            c.focus_ring(QRectF(15, 40, 290, 34), 12)
         p.restore()
         p.setBrush(Qt.NoBrush)
         p.resetTransform()
-        if self.pref.rim:
-            color = QColor(self.accent())
-            if color.hsvSaturation() < 45:
-                color = QColor(BLUE)
-            color.setAlpha(54)
-            p.setPen(QPen(color, 1))
-            p.drawPath(self.outline)
         scale = self.pref.scale / 100
         x = self.bubble_rect.left()
         self.bubble_hits = []
@@ -968,9 +1439,9 @@ class Island(QWidget):
                 r = QRectF(x, 0, width * scale, 34 * scale)
                 if parts and self.bubble_split >= 0.75:
                     self.bubble_hits.append((r.intersected(self.bubble_rect), page))
-                inset = 20 if page == "TimerBig" else 0
-                if inset:
-                    c.timer_icon(x + 15 * scale, 17 * scale, AMBER, scale * 0.85)
+                inset = 20
+                timer_ui.hourglass(p, x + 15 * scale, 17 * scale, 16 * scale,
+                                   self.timer.remaining / max(1, self.timer.total))
                 c.text(
                     x + inset * scale,
                     0,
@@ -978,20 +1449,44 @@ class Island(QWidget):
                     34 * scale,
                     label,
                     round(13 * scale),
-                    AMBER if page == "TimerBig" else WHITE,
+                    timer_ui.AMBER,
                     True,
                     "center",
                 )
                 x += width * scale
         p.end()
 
+    def contextMenuEvent(self, event):
+        if self.view in PILL_VIEWS:
+            event.accept()
+        else:
+            super().contextMenuEvent(event)
+
     def mousePressEvent(self, e):
+        if self.ringing:
+            self.dismiss_press = e.button()
+            self.dismiss_timer()
+            return
+        if e.button() in (Qt.MiddleButton, Qt.RightButton):
+            if self.view in PILL_VIEWS or self.view == "Quick" or (self.view == "Menu" and e.button() == Qt.RightButton):
+                e.accept()
+            else:
+                e.ignore()
+            return
         self.pointer = QPointF(e.position().x() / self.sx, e.position().y() / self.sy)
         if e.button() == Qt.LeftButton:
             self.held = e.globalPosition()
             self.press_at = self.now
             for r, label, _ in self.hits:
                 if r.contains(self.pointer):
+                    if label == "Brightness":
+                        self.brightness_drag = r
+                        self.drag_brightness(self.pointer.x())
+                        return
+                    if label in ("System volume", "Player volume"):
+                        self.volume_drag = (r, self.volume_source())
+                        self.drag_volume(self.pointer.x())
+                        return
                     if label == "Seek":
                         self.scrubbing = True
                         self.seek_preview = self.media.get("length", 0) * max(
@@ -1001,22 +1496,37 @@ class Island(QWidget):
                                 (self.pointer.x() - 61) / (self.target_size()[0] - 122),
                             ),
                         )
-                    if self.view == "Shelf" and label in self.pref.shelf:
-                        self.drag_path = label
-                    if self.view == "Look" and label in ("Island size", "Top gap"):
+                    if self.view == "Shelf" and label in self.icons:
+                        self.drag_id = label
+                    if self.view == "Look" and 137 <= self.pointer.x() <= 257 and label in ("Island size", "Top gap"):
                         self.drag_slider = "scale" if label == "Island size" else "gap"
+            if (self.view in PILL_VIEWS | {"Quick"} and self.pref.quick_actions
+                    and not self.scrubbing and not self.dropping):
+                self.long_press.start()
+            self.update()
 
     def mouseMoveEvent(self, e):
+        if self.keyboard >= 0:
+            self.keyboard = -1
+            if self.view == "Menu":
+                self.menu_access.setActiveAction(None)
+            self.update()
         self.pointer = QPointF(e.position().x() / self.sx, e.position().y() / self.sy)
         if self.held is not None:
             delta = e.globalPosition() - self.held
+            if math.hypot(delta.x(), delta.y()) > 4:
+                self.long_press.stop()
             if (
-                self.drag_path
+                self.drag_id
                 and delta.manhattanLength() > QApplication.startDragDistance()
             ):
-                path = self.drag_path
-                self.drag_path = self.held = None
-                self.drag_out(path)
+                item_id = self.drag_id
+                self.drag_id = self.held = None
+                self.drag_out(item_id)
+            elif self.brightness_drag:
+                self.drag_brightness(self.pointer.x())
+            elif self.volume_drag:
+                self.drag_volume(self.pointer.x())
             elif self.drag_slider:
                 self.set_slider(self.drag_slider)
             elif self.scrubbing:
@@ -1034,27 +1544,50 @@ class Island(QWidget):
             (label for r, label, _ in reversed(self.hits) if r.contains(self.pointer)),
             "",
         )
+        if self.view in ("Menu", "Settings", "Look") or hovered == "Back":
+            hovered = ""
         if hovered != self.toolTip():
             self.setToolTip(hovered)
 
     def mouseReleaseEvent(self, e):
+        if self.dismiss_press == e.button():
+            self.dismiss_press = None
+            return
+        if e.button() in (Qt.MiddleButton, Qt.RightButton):
+            if self.held is not None or self.dropping or self.ringing:
+                e.ignore()
+                return
+            target = "Quick" if e.button() == Qt.MiddleButton else "Menu"
+            if self.view in PILL_VIEWS or self.view == target or self.view == "Quick":
+                self.go(None if self.view == target else target)
+                e.accept()
+            else:
+                e.ignore()
+            return
+        self.long_press.stop()
         start = self.held
-        self.held = self.drag_slider = self.drag_path = None
+        self.held = self.drag_slider = self.drag_id = None
         self.pull = self.lean = 0
+        if self.brightness_drag:
+            self.drag_brightness(e.position().x() / self.sx)
+            self.brightness_drag = None
+            return
+        if self.volume_drag:
+            source = self.volume_drag[1]
+            self.drag_volume(e.position().x() / self.sx)
+            if source != self.volume_source():
+                self.volume_preview.pop(source, None)
+            self.volume_drag = None
+            self.next_poll["audio"] = 0
+            return
         if self.scrubbing:
             self.scrubbing = False
             if e.button() == Qt.LeftButton and self.seek_preview is not None:
                 self.media_action("seek", self.seek_preview)
             self.seek_preview = None
             return
-        if e.button() == Qt.RightButton:
-            if self.ringing:
-                self.ringing = False
-            self.go(None if self.panel == "Menu" else "Menu")
-            return
-        if e.button() == Qt.MiddleButton:
-            self.go(None)
-            self.hidden_until = self.now + 5
+        if self.ringing:
+            self.dismiss_timer()
             return
         if e.button() != Qt.LeftButton or start is None:
             return
@@ -1082,165 +1615,328 @@ class Island(QWidget):
         self.open_main()
 
     def wheelEvent(self, e):
-        step = 1 if e.angleDelta().y() > 0 else -1
-        if e.modifiers() & Qt.ControlModifier:
+        self.long_press.stop()
+        delta = e.angleDelta().y() or e.pixelDelta().y()
+        if not delta or self.volume_drag or self.brightness_drag:
+            e.ignore()
+            return
+        step = 1 if delta > 0 else -1
+        if self.view in WHEEL_VIEWS and e.modifiers() & Qt.ControlModifier:
             self.media_action("cycle", -step)
         elif self.content_size()[1] > self.target_size()[1]:
             limit = self.content_size()[1] - self.target_size()[1]
-            self.page_scroll = max(0, min(limit, self.page_scroll - step * 36))
+            self.keyboard = -1
+            self.page_scroll = max(0, min(limit, self.page_scroll - step * 40))
             self.layout_window()
             self.update()
         elif self.view == "TimerSet":
             self.minutes_by(step)
-        elif self.view == "Shelf":
-            self.shelf_offset = max(
-                0, min(len(self.pref.shelf) - 5, self.shelf_offset - step)
-            )
         elif self.view == "Look":
             y = self.pointer.y()
-            if self.pointer.y() >= 28 and 32 <= y < 67:
+            if 36 <= y < 82:
                 self.change("scale", max(85, min(130, self.pref.scale + 5 * step)))
-            elif self.pointer.y() >= 28 and 67 <= y < 102:
+            elif 82 <= y < 128:
                 self.change("gap", max(0, min(24, self.pref.gap + 2 * step)))
-        elif self.services:
-            source = (
-                self.media.get("source", "")
-                if self.panel == "MediaBig" and self.pref.app_volume
-                else ""
-            )
-            self.set_volume(step * 0.02, source)
-
-    def set_volume(self, step=None, source=""):
-        def adjust():
-            level = windows.adjust_volume(step, source)
-            return level, windows.audio_state()
-
-        def done(result, error):
-            if error:
-                logging.error("Core Audio adjustment failed", exc_info=error)
-                self.alert(
-                    "Volume control unavailable", "Check the Windows output device."
-                )
+        elif self.services and self.view in WHEEL_VIEWS:
+            width = self.sx * self.target_size()[0]
+            x = e.position().x()
+            zone = "Brightness" if x < width / 2 else "Volume"
+            if not 0 <= x < width or (zone == "Brightness" and self.brightness is None):
+                e.ignore()
                 return
-            level, state = result
-            self.on_audio(state, None)
-            self.volume_hint = (self.now + 1.6, level)
+            # Qt reports positive deltas for up. Keep fractional input per half.
+            # Reinsert so the most recently scrolled zone owns the single popup.
+            self.wheel_delta[zone] = self.wheel_delta.pop(zone, 0.) - delta
+            if self.frame.interval() > 16:
+                self.frame.setInterval(16)
+        else:
+            e.ignore()
+            return
+        e.accept()
+
+    def flush_wheel(self) -> None:
+        # 120 angle units per notch, two percentage points per notch.
+        active = ""
+        for zone, delta in self.wheel_delta.items():
+            step = int(delta / 60)
+            if not step:
+                continue
+            self.wheel_delta[zone] -= step * 60
+            if zone == "Brightness":
+                if self.brightness is None:
+                    continue
+                self.set_brightness(self.brightness + step)
+            else:
+                self.set_volume(step, feedback=False)
+            active = zone
+        if active:
+            self.wheel_zone = active
+            self.wheel_at = self.now
+            if self.pref.level_popups:
+                self.notify(active, view=active, seconds=1.5)
+
+    def focusInEvent(self, event):
+        self.next_poll["audio"] = 0
+        super().focusInEvent(event)
+
+    def volume_source(self):
+        if self.panel == "MediaBig" and self.pref.app_volume:
+            return self.media.get("source") or ""
+        return ""
+
+    def volume_state(self):
+        source = self.volume_source()
+        if source in self.volume_preview:
+            return self.volume_preview[source]
+        if self.panel == "MediaBig" and self.pref.app_volume:
+            player = self.audio.get("player", {})
+            return player if player.get("source") == source else {}
+        return self.audio
+
+    def drag_volume(self, x):
+        rect, source = self.volume_drag
+        if source == self.volume_source():
+            self.set_volume(level=round(100 * (x - rect.left()) / rect.width()))
+
+    def set_volume(self, step=None, *, level=None, feedback=True):
+        if not self.services:
+            return
+        source = self.volume_source()
+        if self.panel == "MediaBig" and self.pref.app_volume and not source:
+            return
+        state = self.volume_state()
+        current = state.get("volume", 0)
+        muted = state.get("muted", False)
+        if level is None and step is None:
+            change = ("mute", 0)
+            muted = not muted
+        else:
+            current = max(0, min(100, current + step if level is None else level))
+            change = ("step", step) if level is None else ("set", current)
+            muted = muted and not current
+        # Keep mute commands ordered. Collapse successive slider positions or wheel ticks.
+        if self.volume_pending and self.volume_pending[-1][0] == source:
+            previous = self.volume_pending[-1][1]
+            if "mute" not in (previous[0], change[0]):
+                self.volume_pending.pop()
+                if previous[0] == change[0] == "step":
+                    change = ("step", previous[1] + step)
+                else:
+                    change = ("set", current)
+        self.volume_pending.append((source, change))
+        self.volume_preview[source] = {"volume": current, "muted": muted}
+        if not self.volume_timer.isActive():
+            self.volume_timer.start()
+        if feedback and not self.panel:
+            self.notify("Volume", view="Volume", seconds=1.5)
+        self.update()
+
+    def write_volume(self):
+        if not self.volume_pending or self.volume_writing:
+            return
+        source, change = self.volume_pending.pop(0)
+        self.volume_writing = True
+
+        def done(state, error):
+            self.volume_writing = False
+            dragging = self.volume_drag and self.volume_drag[1] == source
+            if not dragging and not any(key == source for key, _ in self.volume_pending):
+                self.volume_preview.pop(source, None)
+            if error:
+                self.volume_preview.pop(source, None)
+                self.volume_pending = [item for item in self.volume_pending if item[0] != source]
+                self.volume_drag = None
+                self.alert("Volume control unavailable", "Check the active player." if source
+                           else "Check the Windows output device.")
+            else:
+                self.on_audio(state, None)
+            if self.volume_pending and not self.volume_timer.isActive():
+                self.volume_timer.start()
             self.update()
 
-        self.jobs.submit(adjust, done, audio=True)
+        self.jobs.submit(lambda: windows.audio_state(source, change), done, audio=True)
 
     def keyPressEvent(self, e):
+        if self.view == "Disconnected" and e.key() in (Qt.Key_Return, Qt.Key_Space) and self.message[2]:
+            self.message[2]()
+            return
+        if self.ringing and e.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape):
+            self.dismiss_timer()
+            return
+        if self.view in ("TimerBig", "Timer"):
+            if e.key() == Qt.Key_Space:
+                if not e.isAutoRepeat():
+                    self.timer.toggle()
+                    self.update()
+                return
+            if e.key() == Qt.Key_Escape:
+                self.stop_timer()
+                return
+            if self.view == "Timer" and e.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.open_main()
+                return
+            if self.view == "TimerBig" and e.key() in (Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right):
+                self.keyboard = 1 if self.keyboard == 0 else 0
+                self.update()
+                return
+        if self.view == "Look" and 0 <= self.keyboard < len(self.hits) and e.key() in (Qt.Key_Left, Qt.Key_Right):
+            label = self.hits[self.keyboard][1]
+            step = 1 if e.key() == Qt.Key_Right else -1
+            if label == "Island size":
+                self.change("scale", max(85, min(130, self.pref.scale + step * 5)))
+            elif label == "Top gap":
+                self.change("gap", max(0, min(24, self.pref.gap + step * 2)))
+            return
+        if self.view == "Quick" and 0 <= self.keyboard < len(self.hits) and e.key() in (Qt.Key_Left, Qt.Key_Right):
+            label = self.hits[self.keyboard][1]
+            delta = 2 if e.key() == Qt.Key_Right else -2
+            if label == "Brightness" and self.brightness is not None:
+                self.set_brightness(self.brightness + delta)
+            elif label == "System volume":
+                self.set_volume(delta)
+            if label in self.quick_controls.levels:
+                return
+        if self.view in ("MediaBig", "Volume") and not self.volume_drag:
+            if e.key() in (Qt.Key_Plus, Qt.Key_Equal, Qt.Key_Right, Qt.Key_Minus, Qt.Key_Left):
+                self.set_volume(-2 if e.key() in (Qt.Key_Minus, Qt.Key_Left) else 2)
+                e.accept()
+                return
+            if e.key() == Qt.Key_M and not e.isAutoRepeat():
+                self.set_volume()
+                e.accept()
+                return
         if e.key() == Qt.Key_Escape:
-            self.go("Weather" if self.panel == "Place" else None)
-        elif e.key() in (Qt.Key_Down, Qt.Key_Up) and self.hits:
-            self.keyboard = (
-                self.keyboard + (1 if e.key() == Qt.Key_Down else -1)
-            ) % len(self.hits)
+            back = {"Place": "Weather", "Settings": "Settings" if self.transition_picker else "Menu", "Look": "Settings"}
+            self.go(back.get(self.panel))
+        elif self.hits and (e.key() in (Qt.Key_Down, Qt.Key_Up) or
+                (self.view in ("Shelf", "Quick", "Menu") and e.key() in (Qt.Key_Left, Qt.Key_Right))):
+            step = 1 if e.key() in (Qt.Key_Down, Qt.Key_Right) else -1
+            if self.view == "Menu":
+                self.pointer = QPointF(-100, -100)
+            if self.keyboard < 0:
+                self.keyboard = 0 if step > 0 else len(self.hits) - 1
+            else:
+                self.keyboard = (self.keyboard + step) % len(self.hits)
+            if self.view == "Menu":
+                self.menu_access.setActiveAction(self.menu_access.actions()[self.keyboard])
+            rect = self.hits[self.keyboard][0]
+            height = self.target_size()[1]
+            margin = 60 if self.view == "Settings" else 8
+            if self.keyboard == 0:
+                self.page_scroll = 0
+            else:
+                self.page_scroll += int(min(0, rect.top() - margin) + max(0, rect.bottom() + 16 - height))
+            self.page_scroll = max(0, min(self.content_size()[1] - height, self.page_scroll))
+            self.update()
+        elif self.view == "Shelf" and 0 <= self.keyboard < len(self.hits) and self.hits[self.keyboard][1] in self.icons:
+            item_id = self.hits[self.keyboard][1]
+            if e.key() == Qt.Key_Delete:
+                self.shelf.remove(item_id)
+            elif e.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.shelf.open(item_id)
+            elif e.key() in (Qt.Key_Space, Qt.Key_C):
+                self.shelf.copy(item_id)
         elif e.key() in (Qt.Key_Return, Qt.Key_Enter) and 0 <= self.keyboard < len(
             self.hits
         ):
             self.hits[self.keyboard][2]()
 
     def closeEvent(self, event):
+        self.quick_controls.hide()
+        self.unbind_endpoint()
+        self.media_service.close()
+        self.timer.stop()
+        self.ringing = False
+        self.silence()
+        self.long_press.stop()
         self.frame.stop()
+        self.volume_timer.stop()
+        self.stop_shelf()
         self.jobs.closing = True
         self.jobs.audio.shutdown(wait=False, cancel_futures=True)
         self.spectrum_stop.set()
-        self.cursor_lyric.close()
         self.debounce.stop()
         self.leave_timer.stop()
         super().closeEvent(event)
         self.closed.emit()
 
-    def add_files(self, paths):
-        entries = list(self.pref.shelf)
-        known = {os.path.normcase(p) for p in entries}
-        for path in paths:
-            key = os.path.normcase(path)
-            if key not in known and Path(path).exists():
-                entries.append(path)
-                known.add(key)
-        self.change("shelf", entries)
+    def stop_shelf(self):
+        if self.sources:
+            self.sources.stop()
+        self.undo_timer.stop()
+        self.click_timer.stop()
+        self.shelf.close()
+
+    def shelf_changed(self, cards):
+        self.cards = cards
+        self.icons = {card.id: self.icons.get(card.id) for card in cards}
+        self.keyboard = -1
+        self.update()
+
+    def shelf_error(self, message):
+        if self.view == "Shelf":
+            self.shelf_message = message
+            QTimer.singleShot(3000, self.clear_shelf_message)
+        else:
+            self.notify("File Shelf", message)
+
+    def clear_shelf_message(self):
+        self.shelf_message = ""
+        self.update()
+
+    def show_undo(self) -> None:
+        if not self.shelf.closed:
+            self.undo_timer.start()
+            self.update()
+
+    def undo_clear(self) -> None:
+        self.undo_timer.stop()
+        self.shelf.undo_clear()
+        self.update()
+
+    def tile_image(self, card):
+        if self.icons.get(card.id) is None:
+            pix = QPixmap()
+            if card.preview:
+                pix.loadFromData(card.preview)
+            self.icons[card.id] = pix
+        return self.icons[card.id]
+
+    def copy_tile(self, item_id):
+        self.copy_id = item_id
+        self.click_timer.start(QApplication.doubleClickInterval())
+
+    def mouseDoubleClickEvent(self, event):
+        if self.view == "Shelf" and event.button() == Qt.LeftButton:
+            point = QPointF(event.position().x() / self.sx, event.position().y() / self.sy)
+            for rect, label, _ in reversed(self.hits):
+                if rect.contains(point) and label in self.icons:
+                    self.click_timer.stop()
+                    self.held = self.drag_id = None
+                    self.shelf.open(label)
+                    return
+        super().mouseDoubleClickEvent(event)
+
+    def drag_out(self, item_id):
+        self.menu_modal = True
+        try:
+            self.shelf.drag(item_id)
+        finally:
+            self.menu_modal = False
+
+    def highlight_drop(self, active):
+        self.dropping = active
+        if active:
+            self.leave_timer.stop()
+        self.update()
+
+    def show_shelf(self):
         self.go("Shelf")
-
-    def pick_files(self):
-        self.menu_modal = True
-        self.leave_timer.stop()
-        try:
-            files, _ = QFileDialog.getOpenFileNames(
-                self, "Add files to shelf", options=QFileDialog.DontUseNativeDialog
-            )
-            if files:
-                self.add_files(files)
-        finally:
-            self.menu_modal = False
-
-    def remove_file(self, path):
-        self.change("shelf", [p for p in self.pref.shelf if p != path])
-        self.shelf_offset = max(0, min(self.shelf_offset, len(self.pref.shelf) - 5))
-        self.icons.pop(path, None)
-
-    def tile_image(self, path):
-        if path not in self.icons:
-            from PySide6.QtGui import QImageReader
-
-            reader = QImageReader(path)
-            if reader.canRead() and reader.size().isValid():
-                reader.setScaledSize(reader.size().scaled(96, 96, Qt.KeepAspectRatio))
-                self.icons[path] = QPixmap.fromImage(reader.read())
-            else:
-                self.icons[path] = (
-                    QFileIconProvider().icon(QFileInfo(path)).pixmap(64, 64)
-                )
-                if self.services:
-
-                    def loaded(image, error):
-                        if image is not None and path in self.pref.shelf:
-                            self.icons[path] = QPixmap.fromImage(image)
-                            self.update()
-
-                    self.jobs.submit(lambda: windows.shell_thumbnail(path), loaded)
-        return self.icons[path]
-
-    def open_file(self, path):
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
-            self.alert("Could not open file", Path(path).name)
-
-    def drag_out(self, path):
-        mime = QMimeData()
-        mime.setUrls([QUrl.fromLocalFile(path)])
-        drag = QDrag(self)
-        drag.setMimeData(mime)
-        drag.setPixmap(self.tile_image(path))
-        self.menu_modal = True
-        try:
-            if drag.exec(Qt.CopyAction) == Qt.CopyAction:
-                self.remove_file(path)
-        finally:
-            self.menu_modal = False
-
-    def dragEnterEvent(self, event):
-        if event.source() is not self and any(
-            url.isLocalFile() for url in event.mimeData().urls()
-        ):
-            event.setDropAction(Qt.CopyAction)
-            event.accept()
-            self.go("Shelf")
-
-    def dropEvent(self, event):
-        if event.source() is self:
-            return
-        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
-        if paths:
-            self.add_files(paths)
-            event.setDropAction(Qt.CopyAction)
-            event.accept()
 
     def scan(self, region):
         self.go(None)
         self.capture = True
         self.hide()
-        self.cursor_lyric.hide()
 
         def capture():
             screens = QApplication.screens()
@@ -1256,7 +1952,7 @@ class Island(QWidget):
                             raise RuntimeError("Empty screen image")
                         images.append(image)
                 except Exception:
-                    logging.exception("QR capture failed on %s", screen.name())
+                    logging.getLogger(__name__).exception("QR capture failed on %s", screen.name())
             if self.areas:
                 for area in self.areas:
                     area.finished.connect(self.region_finished)
@@ -1297,7 +1993,7 @@ class Island(QWidget):
 
         def done(value, error):
             if error:
-                logging.error(
+                logging.getLogger(__name__).error(
                     "QR decode failed",
                     exc_info=(type(error), error, error.__traceback__),
                 )
@@ -1309,7 +2005,7 @@ class Island(QWidget):
                         "See DynamicIslandPython.log in your temp folder.",
                     )
             elif value:
-                QApplication.clipboard().setText(value)
+                QApplication.clipboard().setMimeData(text_mime(value))
                 url = QUrl(value)
                 action = (
                     (lambda: QDesktopServices.openUrl(url))

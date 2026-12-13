@@ -1,11 +1,11 @@
 """Live Windows acceptance check. Each phase starts a separate Python process."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -16,8 +16,9 @@ def verify(phase, path):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
-    from island.overlay import Island
+
     from island import weather
+    from island.overlay import Island
 
     app = QApplication([])
     window = Island(path, services=False)

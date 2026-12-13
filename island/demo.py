@@ -3,22 +3,23 @@
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPixmap
 
+from . import theme
 from .model import Place
 
 
 def configure(island, view, headset=70, gadget="Headphones"):
     u = island
     u.demo_view = view
-    u.media = dict(
-        title="Night Drive",
-        artist="Demo session",
-        source="Demo",
-        length=213,
-        playing=True,
-        position=75,
-        at=u.now,
-    )
-    u.audio = dict(device=gadget, volume=46, muted=False)
+    u.media = {
+        "title": "Night Drive",
+        "artist": "Demo session",
+        "source": "Demo",
+        "length": 213,
+        "playing": True,
+        "position": 75,
+        "at": u.now,
+    }
+    u.audio = {"device": gadget, "volume": 46, "muted": False}
     u.headset = (gadget, headset)
     u.lines = [
         (65, "Streetlights along the river"),
@@ -29,17 +30,16 @@ def configure(island, view, headset=70, gadget="Headphones"):
     u.art = QPixmap(128, 128)
     p = QPainter(u.art)
     g = QLinearGradient(QPointF(0, 0), QPointF(128, 128))
-    g.setColorAt(0, QColor("#243e65"))
-    g.setColorAt(0.5, QColor("#62778b"))
-    g.setColorAt(1, QColor("#e7ab77"))
+    g.setColorAt(0, QColor(theme.DEMO_DUSK))
+    g.setColorAt(0.5, QColor(theme.DEMO_HORIZON))
+    g.setColorAt(1, QColor(theme.DEMO_DAWN))
     p.fillRect(u.art.rect(), g)
     p.setPen(Qt.NoPen)
-    p.setBrush(QColor("#ffd4a3"))
+    p.setBrush(QColor(theme.DEMO_SUN))
     p.drawEllipse(64, 27, 27, 27)
     for i, h in enumerate([49, 38, 60, 44, 29, 45, 50, 36]):
-        p.fillRect(i * 17, 128 - h, 15, h, QColor("#263444"))
+        p.fillRect(i * 17, 128 - h, 15, h, QColor(theme.DEMO_SKYLINE))
     p.end()
-    u.art_color = "#cf9d85"
     u.timer.start(90)
     u.pref.place = Place("Moscow", "Russia", 55.75, 37.62, 524901)
     u.report = {

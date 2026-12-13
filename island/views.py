@@ -1,18 +1,37 @@
 """Views use a shared coordinate system for drawing, hit testing and keyboard navigation."""
 
 import math
-from datetime import datetime
 
-from PySide6.QtCore import QDate, QLocale, Qt, QRectF
+from PySide6.QtCore import QDate, QLocale, QRectF, QTime
 from PySide6.QtGui import QColor
 
-from . import __version__, lyrics, motion, windows
-from .model import duration
-from .paint import AMBER, BLUE, DIM, GREEN, RED, WHITE
+from . import __version__, gadget, motion, theme, timer_ui, windows
+from .menu_icon import MenuRow, status_art
+from .model import PROGRESS, TRANSITIONS, duration
+from .theme import ACCENT, AMBER, DIM, GREEN, RED, WHITE
 from .weather import sky
+from .weather_icons import icon_for, night
+
+
+def privacy_status(u, c):
+    active = [(names, color) for names, color in zip(u.privacy, (theme.AMBER, GREEN)) if names]
+    if not active:
+        return
+    if u.view in ("Idle", "Media", "Timer"):
+        c.w -= 24
+        for i, (_, color) in enumerate(active):
+            c.box(c.w - 4 + 10 * i, 14, 6, 6, color, 3)
+    elif u.view in ("IdleBig", "MediaBig", "TimerBig"):
+        c.h -= 24
+        width = (c.w - 44) / len(active)
+        for i, (names, color) in enumerate(active):
+            x = 22 + width * i
+            c.box(x, c.h + 3, 7, 7, color, 4)
+            c.text(x + 12, c.h - 3, width - 14, 19, ", ".join(names), 12, WHITE)
 
 
 def draw(u, c):
+    privacy_status(u, c)
     name = u.view
     if name in ("Idle", "IdleBig"):
         clock(u, c)
@@ -22,12 +41,12 @@ def draw(u, c):
         player(u, c)
     elif name == "Menu":
         menu(u, c)
+    elif name == "Quick":
+        quick(u, c)
     elif name == "Settings":
         settings(u, c)
     elif name == "Look":
         appearance(u, c)
-    elif name == "Lyrics":
-        lyric_settings(u, c)
     elif name == "Weather":
         weather(u, c)
     elif name == "Place":
@@ -35,9 +54,9 @@ def draw(u, c):
     elif name == "Shelf":
         shelf(u, c)
     elif name == "Qr":
-        c.header("Screen QR code")
-        c.row(31, "All screens", lambda: u.scan(False), "›", "▣", 32)
-        c.row(63, "Select area", lambda: u.scan(True), "›", "⌗", 32)
+        c.header("Screen QR Code")
+        c.row(36, "All screens", lambda: u.scan(False), "›", "▣", 44)
+        c.row(82, "Select area", lambda: u.scan(True), "›", "⌗", 44)
     elif name in ("Update", "Loading"):
         u.draw_update(c)
     else:
@@ -45,320 +64,197 @@ def draw(u, c):
 
 
 def clock(u, c):
-    time = datetime.now().strftime("%H:%M")
+    locale = QLocale(QLocale.English)
+    digits, period = locale.toString(QTime.currentTime(), "h:mm AP").split()
     if u.view == "Idle":
-        c.text(0, 0, c.w, c.h, time, 15, WHITE, True, "center")
+        c.clock_time(digits, period, 24, compact=True)
         return
-    c.text(22, 12, 190, 66, time, 49, WHITE, True)
-    date = QLocale(QLocale.English).toString(QDate.currentDate(), "dddd, d MMMM")
-    c.text(23, 78, 211, 23, date + ("   ☾" if u.system.get("focus") else ""), 13, DIM)
-    level = "Muted" if u.audio.get("muted") else str(u.audio.get("volume", "–")) + "%"
-    muted = u.audio.get("muted", False)
-    c.speaker(220, 38, u.audio.get("volume", 0), muted)
-    c.text(242, 27, 59, 22, level, 13, WHITE, True, "right")
-    c.hit(215, 22, 91, 30, "Unmute" if muted else "Mute", u.set_volume)
-    if u.headset:
-        c.text(
-            209, 51, 92, 21, "♧  " + str(u.headset[1]) + "%", 12, DIM, False, "right"
-        )
+    c.clock_time(digits, period, 59)
+    date = locale.toString(QDate.currentDate(), "dddd, d MMMM")
+    c.text(23, 82, 191, 24, date, 15, DIM)
     if u.pref.weather:
-        val = (
-            str(round(u.report["current"]["temperature_2m"])) + "°"
-            if u.report
-            else "Weather"
-        )
-        c.text(214, 78, 88, 22, "☁  " + val, 12, DIM, False, "right")
-        c.hit(212, 75, 92, 29, "Weather", lambda: u.go("Weather"))
+        current = (u.report or {}).get("current")
+        city = u.pref.place.name if u.pref.place else (u.report or {}).get("city", "")
+        if current:
+            c.weather_line(
+                263, 21,
+                f"{round(current['temperature_2m'])}°",
+                icon_for(current["weather_code"], night(u.report, current.get("time"))),
+            )
+        else:
+            c.weather_line(263, 21, "--°", icon_for(None, False))
+        c.text(216, 33, 94, 20, city or "Local weather", 14, DIM, False, "center")
+        c.hit(214, 4, 96, 51, "Weather", lambda: u.go("Weather"))
+    if charge := u.system.get("charge"):
+        c.battery(224, 65 if u.pref.weather else 33, charge)
+    c.bluetooth_status(224, 101 if u.pref.weather else 84, u.headset)
+
+
+def menu_rows(u) -> list[MenuRow]:
+    icons = u.menu_icons
+    rows = [
+        MenuRow(icons["timer"], "Timer", duration(u.timer.remaining) if u.timer.total else "›", u.timer_page),
+        MenuRow(icons["shelf"], "File Shelf", str(len(u.cards)) if u.cards else "›", "Shelf"),
+    ]
+    if u.pref.weather:
+        rows.append(MenuRow(icons["weather"], "Weather", "›", "Weather"))
+    return rows + [
+        MenuRow(icons["qr"], "Screen QR Code", "›", "Qr"),
+        MenuRow(icons["settings"], "Settings", "›", "Settings"),
+        MenuRow(icons["quit"], "Quit Island", "", None, True),
+    ]
 
 
 def menu(u, c):
     c.header("Dynamic Island", None)
-    items = [
-        (
-            "Timer",
-            u.timer_page,
-            "timer",
-            duration(u.timer.remaining) if u.timer.total else "›",
-        ),
-        ("File shelf", "Shelf", "▱", str(len(u.pref.shelf)) if u.pref.shelf else "›"),
-    ]
-    if u.pref.weather:
-        items.append(("Weather", "Weather", "☁", "›"))
-    items += [
-        ("Screen QR code", "Qr", "⌗", "›"),
-        ("Settings", "Settings", "⚙", "›"),
-        ("Appearance", "Look", "◐", "›"),
-        ("Quit island", None, "⏻", ""),
-    ]
-    for i, (label, target, icon, value) in enumerate(items):
-        c.row(
-            44 + i * 40,
-            label,
-            lambda dest=target: u.go(dest) if dest else u.close(),
-            value,
-            icon,
-            40,
-            RED if target is None else WHITE,
-        )
+    for index, row in enumerate(menu_rows(u)):
+        row.draw(c, index)
+
+
+SETTINGS_HEIGHT = 232
 
 
 def settings(u, c):
+    if u.transition_picker:
+        c.header("Lyric transition", "Settings")
+        for i, style in enumerate(TRANSITIONS):
+            selected = u.pref.transition == style
+            c.button(theme.INSET, 44 + i * 60, c.w - 2 * theme.INSET, 55, style,
+                     lambda value=style: u.change("transition", value),
+                     selected=selected, color=theme.FILL_STRONG if selected else theme.FILL,
+                     ink=ACCENT if selected else WHITE)
+        return
     c.header("Settings")
-    c.row(
-        32, "Lyrics", lambda: u.change("lyrics", not u.pref.lyrics), u.pref.lyrics, "♫"
-    )
-    for i, (key, label, icon) in enumerate(
-        [
-            ("rim", "Colored rim", "◌"),
-            ("app_volume", "App volume in player", "◖"),
-            ("network", "Network notifications", "⌁"),
-            ("weather", "Weather", "☁"),
-            ("fullscreen", "Hide in fullscreen", "⛶"),
-        ]
-    ):
-        c.row(
-            68 + i * 36,
-            label,
-            lambda k=key: u.change(k, not getattr(u.pref, k)),
-            getattr(u.pref, key),
-            icon,
-        )
-    c.row(248, "Start with Windows", u.toggle_startup, u.autostart, "⊞")
-    c.row(284, "Lyric settings", lambda: u.go("Lyrics"), "›", "♫")
-    c.row(
-        320,
-        "Software update",
-        lambda: u.go("Update"),
-        u.release.get("tag_name", __version__) + "   ›",
-        "↓",
-    )
+    c.row(36, "Do Not Disturb", lambda: u.change("dnd", not u.pref.dnd), u.pref.dnd, "☾", 44)
+    c.row(82, "Appearance", lambda: u.go("Look"), "›", "paintbrush", 44)
+    c.row(128, "Lyric transition", u.pick_transition, u.pref.transition + "  ›", "♫", 44)
+    version = u.release.get("tag_name", __version__)
+    c.row(174, "Software update", lambda: u.go("Update"), version + "  ›", "↓", 44)
 
 
-def lyric_settings(u, c):
-    c.header("Lyrics", "Settings")
-    for i, (key, label) in enumerate(
-        [
-            ("lyrics", "Show lyrics"),
-            ("effects", "Line effects"),
-            ("parting", "Letters follow pointer"),
-        ]
-    ):
-        c.row(
-            32 + i * 36,
-            label,
-            lambda k=key: u.change(k, not getattr(u.pref, k)),
-            getattr(u.pref, key),
-        )
-    c.row(
-        140,
-        "At the cursor",
-        lambda: u.cycle("cursor", ["Off", "Column", "Line"]),
-        u.pref.cursor,
+def quick(u, c):
+    playing = u.media.get("playing", False)
+    mute = "Unmute" if u.volume_state().get("muted") else "Mute"
+    buttons = (
+        ("Previous", lambda: u.media_action("previous")),
+        ("Pause" if playing else "Play", lambda: u.media_action("toggle")),
+        ("Next", lambda: u.media_action("next")),
+        (mute, u.set_volume),
+        ("DND on" if u.pref.dnd else "DND off", lambda: u.change("dnd", not u.pref.dnd)),
+        ("Menu", lambda: u.go("Menu")),
     )
-    c.text(20, 184, 300, 22, "LYRIC SOURCES", 10, DIM, True)
-    for i, s in enumerate(lyrics.SOURCES):
-        col, row = i % 3, i // 3
-        c.button(
-            18 + col * 105,
-            215 + row * 36,
-            98,
-            30,
-            s,
-            lambda s=s: u.source_toggle(s),
-            color="#454549" if s in u.pref.sources else "#19191b",
-            size=12,
-        )
+    width = (c.w - 2 * theme.INSET - 16) / 3
+    for i, (label, action) in enumerate(buttons):
+        x = theme.INSET + (i % 3) * (width + 8)
+        y = theme.INSET + (i // 3) * 42
+        c.button(x, y, width, 34, label, action, size=13)
+        if i == 1:
+            timer_ui.symbol("pause" if playing else "play", ACCENT).render(
+                c.p, QRectF(x + 14, y + 10, 14, 14)
+            )
+    if u.brightness is not None:
+        brightness_controls(u, c, quick=True)
+    volume_controls(u, c, quick=True)
+    u.quick_controls.sync(u)
 
 
 LOOK = [
     ("bars", "Equalizer", ["Bars", "Dots"]),
-    ("seek", "Track progress", ["Continuous", "Lyrics"]),
-    ("seek_hover", "Seek preview", ["Magnifier", "Lift", "Wave"]),
+    ("progress", "Progress style", PROGRESS),
     ("background", "Player background", ["Glow", "Matrix", "Stars", "Matrix + Stars"]),
-    ("transition", "Lyric transition", ["Smooth", "Wave", "Drum"]),
-    ("hover", "Button hover", ["Disc", "Magnet", "Flow"]),
 ]
-COLORS = {
-    "Artwork": "#cccccc",
-    "White": "#ffffff",
-    "Red": "#ff5d56",
-    "Orange": "#ff9b32",
-    "Yellow": "#f5d334",
-    "Green": "#74d25b",
-    "Teal": "#55cfc7",
-    "Blue": "#4998ff",
-    "Violet": "#b28bff",
-    "Pink": "#fa76b1",
-}
 
 
 def appearance(u, c):
-    c.header("Appearance")
+    c.header("Appearance", "Settings")
     for i, (key, label, low, high, suffix) in enumerate(
         [("scale", "Island size", 85, 130, "%"), ("gap", "Top gap", 0, 24, " px")]
     ):
-        y = 32 + i * 35
+        y = 36 + i * 46
+        hover = c.hit(theme.INSET, y, c.w - 2 * theme.INSET, 44, label, lambda k=key: u.set_slider(k) if 137 <= u.pointer.x() <= 257 else None)
+        c.row_background(y, label, 44, hover)
+        y += 6
         c.text(19, y, 110, 32, label, 14, WHITE, True)
         value = getattr(u.pref, key)
         x, w = 149, 96
-        c.box(x, y + 15, w, 3, "#444449", 2)
+        c.box(x, y + 14, w, 4, theme.TERTIARY, 2)
         xx = x + (value - low) * w / (high - low)
-        c.box(x, y + 15, xx - x, 3, WHITE, 2)
-        c.box(xx - 6, y + 10, 12, 12, WHITE, 6)
+        c.box(x, y + 14, xx - x, 4, ACCENT, 2)
+        c.thumb(xx, y + 16)
         c.text(249, y, c.w - 272, 32, str(value) + suffix, 14, DIM, False, "right")
-        c.hit(x - 10, y, w + 20, 32, label, lambda k=key: u.set_slider(k))
-    y = 102
+    y = 128
     for key, label, values in LOOK:
-        tiles = key in ("background", "transition", "hover")
+        tiles = key == "background"
         choose = (
             (lambda k=key: u.toggle_tiles(k))
             if tiles
             else (lambda k=key, v=values: u.cycle(k, v))
         )
-        c.row(y, label, choose, getattr(u.pref, key) + "   ›", height=34)
-        y += 34
+        c.row(y, label, choose, getattr(u.pref, key) + "   ›", height=44)
+        y += 46
         if u.look_tiles == key:
             width = (c.w - 34) / len(values)
             for i, value in enumerate(values):
                 x = 17 + i * width
                 selected = getattr(u.pref, key) == value
-                c.box(x, y, width - 4, 55, "#424249" if selected else "#19191c", 10)
-                if key == "background":
-                    if "Matrix" in value or "Stars" in value:
-                        for point in range(19):
-                            xx = (
-                                point * 23 + u.now * (2 if "Stars" in value else 0)
-                            ) % (width - 15)
-                            yy = (point * 13) % 22
-                            c.box(x + 6 + xx, y + 5 + yy, 2, 2, BLUE, 1)
-                    else:
-                        for n in range(5):
-                            c.box(
-                                x + width / 2 - 14 + n * 2,
-                                y + 5 + n * 2,
-                                26 - n * 4,
-                                26 - n * 4,
-                                QColor(133, 155, 188, 30 + n * 9),
-                                13 - n * 2,
-                            )
-                elif key == "transition":
-                    for j, ch in enumerate("Lyrics"):
-                        wave = math.sin(u.now * 4 + (j * 0.6 if value == "Wave" else 0))
-                        c.text(
-                            x + 10 + j * 10,
-                            y + 4 + (wave * 3 if value != "Smooth" else 0),
-                            13,
-                            23,
-                            ch,
-                            13,
-                            WHITE,
-                            True,
-                        )
+                ink = ACCENT if selected else DIM
+                c.box(x, y, width - 4, 55, theme.FILL_STRONG if selected else theme.FILL, 12)
+                if selected:
+                    c.text(x + 4, y, 16, 16, "\u2713", 13, ACCENT, True)
+                if "Matrix" in value or "Stars" in value:
+                    for point in range(19):
+                        xx = (
+                            point * 23 + u.now * (2 if "Stars" in value and u.menu_motion else 0)
+                        ) % (width - 15)
+                        yy = (point * 13) % 22
+                        c.box(x + 6 + xx, y + 5 + yy, 2, 2, ink, 1)
                 else:
-                    offset = math.sin(u.now * 3) * 6
-                    c.box(
-                        x + width / 2 - 10 + offset,
-                        y + 7,
-                        20 if value != "Flow" else 26,
-                        20,
-                        BLUE,
-                        10,
-                    )
+                    glow = QColor(ink)
+                    for n in range(5):
+                        glow.setAlpha(30 + n * 9)
+                        c.box(
+                            x + width / 2 - 14 + n * 2,
+                            y + 5 + n * 2,
+                            26 - n * 4,
+                            26 - n * 4,
+                            glow,
+                            13 - n * 2,
+                        )
                 c.text(x + 2, y + 32, width - 8, 20, value, 10, WHITE, False, "center")
                 c.hit(x, y, width - 4, 55, value, lambda k=key, v=value: u.change(k, v))
             y += 61
-    c.text(20, y + 3, 180, 25, "Accent color", 14, WHITE, True)
-    c.text(171, y + 3, c.w - 194, 25, u.pref.accent, 12, DIM, False, "right")
-    for i, (name, color) in enumerate(COLORS.items()):
-        x = 21 + i * 32
-        if u.pref.accent == name:
-            c.box(x - 3, y + 39, 22, 22, WHITE, 11)
-        c.box(x, y + 42, 16, 16, color, 8)
-        c.hit(x - 6, y + 35, 28, 30, name, lambda n=name: u.change("accent", n))
 
 
 def timer(u, c):
-    remain = u.timer.remaining
-    color = RED if 0 < remain <= 10 else AMBER
-    urgent = 0 < remain <= 10 and u.timer.deadline is not None
-    pulse = max(0, math.sin((u.timer.deadline - u.now) * math.tau)) if urgent else 0
     if u.view == "TimerSet":
         c.header("Timer")
         c.button(19, 46, 35, 36, "−", lambda: u.minutes_by(-1), tip="Subtract a minute")
         c.text(56, 34, 188, 60, f"{u.minutes}:00", 38, WHITE, True, "center")
         c.button(246, 46, 35, 36, "+", lambda: u.minutes_by(1), tip="Add a minute")
-        for i, n in enumerate([5, 10, 15, 25, 45]):
-            c.button(
-                14 + i * 55,
-                98,
-                51,
-                27,
-                f"{n} min",
-                lambda v=n: u.set_minutes(v),
-                color="#444448" if u.minutes == n else "#202023",
-                size=11,
-            )
+        if u.pref.presets:
+            for i, n in enumerate((5, 10, 25)):
+                c.button(15 + i * 92, 98, 86, 27, f"{n} min", lambda v=n: u.set_minutes(v),
+                         selected=u.minutes == n, size=12)
+        y = 140 if u.pref.presets else 98
+        if u.pref.pomodoro:
+            c.button(146, y, 139, 35, "Pomodoro 25/5", lambda: u.start_timer(1500, True), size=12)
         c.button(
             15,
-            140,
-            270,
+            y,
+            123 if u.pref.pomodoro else 270,
             35,
             "Start",
             lambda: u.start_timer(u.minutes * 60),
             color=AMBER,
-            ink="#201001",
+            ink=theme.INK,
         )
-    elif u.view == "Timer":
-        c.timer_icon(25, 17, color, 0.62)
-        c.ring(
-            16 - pulse,
-            8 - pulse,
-            18 + 2 * pulse,
-            remain / max(1, u.timer.total),
-            color,
-            2,
-        )
-        c.text(44, 0, 75, 34, duration(remain), 17, color, True, "right")
     else:
-        c.button(18, 23, 45, 45, "■", u.stop_timer, tip="Stop timer", ink=color)
-        c.button(
-            70,
-            23,
-            45,
-            45,
-            "Ⅱ" if u.timer.deadline is not None else "▶",
-            u.timer.toggle,
-            tip="Pause or resume timer",
-            ink=color,
-        )
-        c.ring(69, 22, 47, remain / max(1, u.timer.total), color)
-        c.text(
-            123,
-            9,
-            181,
-            20,
-            f"Timer · {duration(u.timer.total)}",
-            12,
-            color,
-            True,
-            "right",
-        )
-        c.text(
-            125,
-            29,
-            182,
-            48,
-            duration(remain),
-            36 + round(2 * pulse),
-            color,
-            True,
-            "right",
-        )
+        timer_ui.draw(u, c)
 
 
 def player(u, c):
     m = u.media
-    index, lines, progress = u.current_lyric()
+    _, lines, progress = u.current_lyric()
     title = m.get("title", "Media")
     if u.view in ("Media", "Toast"):
         big = u.view == "Toast"
@@ -397,6 +293,9 @@ def player(u, c):
     c.text(98, 24, 210, 27, title, 18, WHITE, True)
     c.text(98, 50, 210, 21, m.get("artist", ""), 13, DIM)
     c.spectrum(c.w - 59, 36, 37, 28)
+    if u.plain_lines and u.pref.lyrics and not u.lines:
+        for i, line in enumerate(u.plain_lines[:3]):
+            c.text(21, 91 + i * 23, c.w - 42, 23, line, 13, DIM)
     if u.lines and u.pref.lyrics:
         for i, line in enumerate(lines):
             y = 91 + i * 23
@@ -408,7 +307,7 @@ def player(u, c):
                 y,
                 c.w - 42,
                 val,
-                16 if i == 1 or not u.pref.effects else 13,
+                16 if i == 1 else 13,
                 progress,
                 i == 1,
             )
@@ -418,24 +317,17 @@ def player(u, c):
     c.text(18, y, 40, 18, duration(pos), 10, DIM)
     c.text(c.w - 59, y, 41, 18, "−" + duration(length - pos), 10, DIM, False, "right")
     x, w = 61, c.w - 122
-    c.box(x, y + 7, w, 4, "#4a4a4e", 2)
-    c.box(x, y + 7, min(w, w * pos / max(1, length)), 4, WHITE, 2)
-    if u.pref.seek == "Lyrics" and length:
+    c.box(x, y + 7, w, 4, theme.TERTIARY, 2)
+    c.box(x, y + 7, min(w, w * pos / max(1, length)), 4, ACCENT, 2)
+    if u.pref.progress.startswith("Lyrics") and length:
         for at, _ in u.lines:
             if 0 < at < length:
-                c.box(x + w * at / length, y + 6, 2, 6, "#101010", 1)
+                c.box(x + w * at / length, y + 6, 2, 6, theme.INK, 1)
     if c.hit(x, y - 5, w, 26, "Seek", u.seek):
         fraction = max(0, min(1, (u.pointer.x() - x) / w))
         c.text(x, y - 24, w, 21, duration(length * fraction), 12, WHITE, True, "center")
-        radius = {"Magnifier": 6, "Wave": 4, "Lift": 3}[u.pref.seek_hover]
-        c.box(
-            u.pointer.x() - radius,
-            y + 8 - radius,
-            radius * 2,
-            radius * 2,
-            WHITE,
-            radius,
-        )
+        radius = {"Magnifier": 6, "Wave": 4, "Lift": 3}[u.pref.progress.split(" · ")[1]]
+        c.thumb(u.pointer.x(), y + 9, radius)
     for i, (action, tip) in enumerate(
         [
             ("previous", "Previous track"),
@@ -444,9 +336,8 @@ def player(u, c):
         ]
     ):
         c.transport(c.w / 2 - 86 + i * 62, action, tip)
-    if u.volume_hint[0] > u.now:
-        c.text(19, c.h - 41, 78, 27, f"{u.volume_hint[1]}%", 12, DIM)
-    if u.headset:
+    volume_controls(u, c, player=True)
+    if u.headset and u.headset[1] is not None:
         c.text(c.w - 80, c.h - 41, 59, 27, f"{u.headset[1]}%", 12, DIM, False, "right")
 
 
@@ -455,7 +346,7 @@ def weather(u, c):
     chosen = u.pref.place.name if u.pref.place else "Automatic location"
     c.button(
         148,
-        7,
+        8,
         172,
         23,
         chosen + "  ›",
@@ -465,147 +356,158 @@ def weather(u, c):
     )
     if u.report:
         now = u.report["current"]
-        c.text(20, 36, 117, 62, f"{round(now['temperature_2m'])}°", 45, WHITE, True)
-        c.text(137, 36, 181, 23, sky(now["weather_code"]), 17, WHITE, True)
-        c.text(
-            137,
-            61,
-            184,
-            19,
-            f"Feels like {round(now['apparent_temperature'])}°",
-            13,
-            DIM,
-        )
-        c.text(137, 81, 184, 20, f"Wind {round(now['wind_speed_10m'])} m/s", 12, DIM)
+        drift = 1.8 * math.sin(u.now * 1.8) if u.weather_motion and u.menu_motion else 0
+        icon = icon_for(now["weather_code"], night(u.report, now.get("time")))
+        c.weather_icon(13, 36 + drift, 68, icon)
+        temperature = f"{round(now['temperature_2m'])}°"
+        c.text(83, 36, 105, 67, temperature, 35 if len(temperature) > 4 else 40, WHITE, True)
+        c.text(193, 37, 134, 23, sky(now["weather_code"]), 16, WHITE, True)
+        c.text(193, 61, 134, 19, f"Feels like {round(now['apparent_temperature'])}°", 13, DIM)
+        c.text(193, 81, 134, 20, f"Wind {round(now['wind_speed_10m'])} m/s", 12, DIM)
         h = u.report["hourly"]
-        for i, stamp in enumerate(h["time"][1:6], 1):
+        for i, (stamp, temp, code) in enumerate(zip(
+            h["time"][1:6], h["temperature_2m"][1:6], h["weather_code"][1:6]
+        ), 1):
             x = 14 + (i - 1) * 63
-            c.text(x, 109, 60, 19, stamp[-5:], 11, DIM, False, "center")
-            c.text(x, 129, 60, 18, sky(h["weather_code"][i]), 10, DIM, False, "center")
-            c.text(
-                x,
-                149,
-                60,
-                25,
-                f"{round(h['temperature_2m'][i])}°",
-                18,
-                WHITE,
-                True,
-                "center",
-            )
+            c.text(x, 114, 60, 19, stamp[-5:], 11, DIM, False, "center")
+            c.weather_icon(x + 16, 136, 28, icon_for(code, night(u.report, stamp)))
+            c.text(x, 167, 60, 25, f"{round(temp)}°", 18, WHITE, True, "center")
     else:
         c.text(22, 42, c.w - 44, 30, u.weather_msg, 17, WHITE, True)
         c.row(84, "Choose a city", lambda: u.go("Place"))
-        c.row(122, "Windows location settings", u.location_settings)
+        c.row(130, "Windows location settings", u.location_settings)
 
 
 def places(u, c):
     c.header("Location", "Weather")
     c.row(
-        72,
+        78,
         "Use Windows location",
         lambda: u.pick(None),
         "✓" if not u.pref.place else "",
     )
     for i, p in enumerate(u.search.results):
-        y = 111 + i * 44
+        y = 124 + i * 46
         hover = c.hit(
-            12, y, c.w - 24, 43, p.name + ", " + p.region, lambda place=p: u.pick(place)
+            theme.INSET, y, c.w - 2 * theme.INSET, 44, p.name + ", " + p.region, lambda place=p: u.pick(place)
         )
-        if hover or u.place_row == i:
-            c.box(12, y, c.w - 24, 43, "#222225", 10)
-        c.text(21, y + 1, c.w - 42, 22, p.name, 14, WHITE, True)
-        c.text(21, y + 22, c.w - 42, 17, p.region, 11, DIM)
+        selected = u.place_row == i
+        if hover or selected:
+            c.box(theme.INSET, y, c.w - 2 * theme.INSET, 44, theme.FILL, 12)
+        if selected:
+            c.text(c.w - 42, y, 20, 43, "\u2713", 15, ACCENT, True)
+        c.text(21, y + 1, c.w - 66, 22, p.name, 14, WHITE, True)
+        c.text(21, y + 22, c.w - 66, 17, p.region, 11, DIM)
     if not u.search.results:
-        c.text(21, 115, c.w - 42, 24, u.place_msg, 12, DIM)
+        c.text(21, 123, c.w - 42, 24, u.place_msg, 12, DIM)
 
 
 def shelf(u, c):
-    from pathlib import Path
+    c.header("File Shelf")
+    if u.undo_timer.isActive():
+        c.button(c.w - 118, 8, 100, 24, "Undo clear", u.undo_clear, size=12)
+    elif u.cards:
+        c.button(c.w - 118, 8, 100, 24, "Clear all", u.shelf.clear, size=12)
+    if not u.cards:
+        c.box(theme.INSET, 47, c.w - 2 * theme.INSET, 137, theme.FILL, 16)
+        c.text(17, 47, c.w - 34, 137, "Drop files here", 14, DIM, False, "center")
+    for i, card in enumerate(u.cards):
+        x, y = 14 + (i % 5) * 71, 39 + (i // 5) * 80
+        hover = c.hit(x, y + 5, 65, 69, card.id, lambda key=card.id: u.copy_tile(key))
+        c.box(x, y + 5, 65, 69, theme.FILL_STRONG if hover else theme.FILL, 16)
+        pix = u.tile_image(card)
+        if card.lines:
+            for row, line in enumerate(card.lines):
+                c.text(x + 5, y + 16 + row * 16, 55, 16, line, 11, WHITE)
+        elif not pix.isNull():
+            ratio = 41 / max(pix.width(), pix.height())
+            w, h = pix.width() * ratio, pix.height() * ratio
+            c.p.drawPixmap(QRectF(x + 32 - w / 2, y + 30 - h / 2, w, h), pix, QRectF(pix.rect()))
+        else:
+            c.text(x, y + 9, 65, 41, "▤", 24, DIM, False, "center")
+        c.text(x + 3, y + 52, 59, 19, card.name, 11, WHITE, False, "center")
+        c.button(x + 48, y, 19, 19, "×", lambda key=card.id: u.shelf.remove(key),
+                 color=theme.CHIP, ink=RED, tip="Remove " + card.name, size=13)
+        if u.pref.pins or card.pinned:
+            c.button(x - 1, y, 19, 19, "",
+                     lambda key=card.id: u.shelf.pin(key),
+                     tip=("Unpin " if card.pinned else "Pin ") + card.name,
+                     size=12)
+            c.pin_icon(x + 8.5, y + 9.5, card.pinned)
+    if u.shelf_message:
+        c.text(18, c.h - 30, c.w - 36, 23, u.shelf_message, 12, RED, False, "center")
+    else:
+        c.text(18, c.h - 30, c.w - 36, 23, "Click to copy · Double-click to open · Drag to share",
+               11, DIM, False, "center")
 
-    c.header("File shelf")
-    c.button(c.w - 52, 9, 33, 24, "+", u.pick_files, tip="Add files")
-    if not u.pref.shelf:
-        c.button(
-            15,
-            44,
-            c.w - 30,
-            70,
-            "Drop files here or choose files",
-            u.pick_files,
-            color="#171719",
-        )
-        return
-    for i, path in enumerate(u.pref.shelf[u.shelf_offset : u.shelf_offset + 5]):
-        x = 14 + i * 71
-        pix = u.tile_image(path)
-        if pix and not pix.isNull():
-            c.p.drawPixmap(QRectF(x + 11, 44, 43, 43), pix, QRectF(pix.rect()))
-        c.text(x, 91, 67, 29, Path(path).name, 11, WHITE, False, "center")
-        c.hit(x, 42, 65, 80, path, lambda p=path: u.open_file(p))
-        c.button(
-            x + 47,
-            33,
-            18,
-            18,
-            "×",
-            lambda p=path: u.remove_file(p),
-            tip="Remove " + Path(path).name,
-            size=12,
-        )
+
+def level_track(c, x, y, width, level, thumb=True):
+    c.box(x, y - 2, width, 4, theme.TERTIARY, 2)
+    end = x + width * (level or 0) / 100
+    if level:
+        c.box(x, y - 2, end - x, 4, ACCENT, 2)
+    if thumb and level is not None:
+        c.thumb(end, y, 7)
+
+
+def volume_controls(u, c, player=False, quick=False, interactive=True):
+    state = u.volume_state()
+    pct = state.get("volume")
+    muted = state.get("muted", False)
+    label = "Player volume" if u.volume_source() else "System volume"
+    x, y, width = (20, c.h - 14, 72) if player else (46, 17, 147)
+    single = quick and u.brightness is None
+    if quick:
+        x, y, width = (82, 108, 147) if single else (201, 108, 63)
+    speaker_y = c.h - 33 if player else y
+    icon_x = x - 27 if quick else 17
+    if interactive:
+        if not quick:
+            c.hit(icon_x - 8, speaker_y - 12, 29, 24, "Toggle mute", u.set_volume)
+        c.hit(x, y - 10, width, 20, label, lambda: None)
+    c.speaker(icon_x, speaker_y, pct or 0, muted)
+    level_track(c, x, y, width, 0 if muted else pct)
+    value = "--" if pct is None else f"{pct}%"
+    c.text(x + width + 6 if quick else 40 if player else 194, speaker_y - 10, 41 if quick else 52 if player else 46, 20,
+           value, 12 if player or quick else 13, WHITE, True, "right")
+
+
+def brightness_controls(u, c, quick=False):
+    level = u.brightness or 0
+    x, y, width = (45, 108, 61) if quick else (46, 17, 147)
+    status_art("sun").render(c.p, QRectF(15, y - 10, 20, 20))
+    level_track(c, x, y, width, level, thumb=quick)
+    if quick:
+        c.hit(x, y - 10, width, 20, "Brightness", lambda: None)
+    c.text(112 if quick else 194, y - 13, 41 if quick else 46, 26,
+           f"{level}%", 12 if quick else 13, WHITE, True, "right")
+
+
+def level_popup(u, c, zone, y):
+    # Keep the expanded hit area stable while the wheel gesture continues.
+    c.p.save()
+    c.p.translate((c.w - 250) / 2, y)
+    c.box(0, 0, 250, 34, theme.CHIP, 17)
+    if zone == "Volume":
+        volume_controls(u, c, interactive=False)
+    else:
+        brightness_controls(u, c)
+    c.p.restore()
 
 
 def notice(u, c):
     title, detail = u.message[:2]
     if u.view == "Volume":
-        pct = u.audio.get("volume", 0)
-        c.hit(5, 0, 38, 34, "Toggle mute", u.set_volume)
-        c.speaker(16, 17, pct, u.audio.get("muted", False))
-        c.box(46, 14, 147, 6, "#38383b", 3)
-        c.box(46, 14, 147 * pct / 100 if not u.audio.get("muted") else 0, 6, WHITE, 3)
-        c.text(
-            195,
-            0,
-            42,
-            34,
-            "Off" if u.audio.get("muted") else str(pct),
-            13,
-            WHITE,
-            True,
-            "right",
-        )
+        volume_controls(u, c)
+    elif u.view == "Brightness":
+        brightness_controls(u, c)
+    elif u.view == "Disconnected":
+        c.text(18, 8, 213, 26, title, 15, WHITE, True)
+        c.text(18, 33, 213, 20, detail, 12, DIM)
+        if u.message[2]:
+            c.button(235, 16, 82, 32, "Resume", u.message[2], size=12)
     elif u.view == "Headset" and u.headset:
-        device, percent = u.headset
-        low = percent <= 20
-        ink = RED if low else GREEN
-        age = max(0, u.now - u.changed)
-        p = c.p
-        p.save()
-        p.translate(39, 32 - 20 * math.exp(-age * 9))
-        p.rotate(26 * math.cos(age * 15) * math.exp(-age * 4))
-        if "speaker" in device.lower():
-            c.box(-15, -20, 30, 40, "#a4abb3", 8)
-            for yy in (-10, 6):
-                c.box(-7, yy, 14, 14, "#30353c", 7)
-        elif any(k in device.lower() for k in ("bud", "airpod", "in-ear")):
-            for xx in (-15, 3):
-                c.box(xx, -13, 14, 18, WHITE, 7)
-                c.box(xx + 7, 0, 6, 16, "#c4c6cb", 3)
-                c.box(xx + 2, -9, 7, 5, "#414146", 2)
-        else:
-            from PySide6.QtGui import QPen
-
-            p.setPen(QPen(QColor("#c9cdd3"), 4))
-            p.setBrush(Qt.NoBrush)
-            p.drawArc(QRectF(-17, -18, 34, 38), 0, 180 * 16)
-            for xx in (-19, 9):
-                c.box(xx, -2, 11, 20, "#969da8", 5)
-        p.restore()
-        c.text(73, 11, 152, 23, device, 15, WHITE, True)
-        c.text(73, 35, 153, 18, "Low battery" if low else "Connected", 12, ink)
-        c.text(224, 13, 76, 24, f"{percent}%", 20, ink, True, "right")
-        c.box(269, 41, 29, 8, "#424249", 3)
-        c.box(270, 42, min(27, 27 * percent / 100) * min(1, age * 3), 6, ink, 2)
+        gadget.draw(u, c)
     elif u.view in ("Focus", "Charge"):
         c.text(
             14,
@@ -614,16 +516,14 @@ def notice(u, c):
             34,
             title,
             14,
-            GREEN if u.view == "Charge" else "#b9a3ff",
+            GREEN if u.view == "Charge" else theme.LINK,
             True,
             "center",
         )
+    elif u.ringing or u.phase and title.endswith("complete"):
+        timer_ui.finished(u, c, title, detail)
     else:
-        ink = RED if u.ringing else BLUE
-        c.box(14, 12, 40, 40, "#202127", 14)
-        if u.ringing:
-            c.timer_icon(34, 32, ink, 1.35)
-        else:
-            c.text(14, 12, 40, 40, "●", 22, ink, True, "center")
+        c.box(14, 12, 40, 40, theme.FILL, 14)
+        c.text(14, 12, 40, 40, "●", 22, ACCENT, True, "center")
         c.text(66, 8, c.w - 84, 26, title, 16, WHITE, True)
         c.text(66, 34, c.w - 84, 21, detail, 12, DIM)

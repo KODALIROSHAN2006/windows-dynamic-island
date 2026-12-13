@@ -1,6 +1,8 @@
-from PySide6.QtCore import Qt, QRect, Signal
+from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QWidget
+
+from . import theme
 
 
 def decode(image):
@@ -51,16 +53,16 @@ class Area(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.drawPixmap(self.rect(), self.pix)
-        p.fillRect(self.rect(), QColor(0, 0, 0, 130))
+        p.fillRect(self.rect(), theme.alpha(theme.BLACK, .51))
         if self.start is not None:
             r = QRect(self.start, self.end).normalized()
             p.save()
             p.setClipRect(r)
             p.drawPixmap(self.rect(), self.pix)
             p.restore()
-            p.setPen(QPen(Qt.white, 2))
+            p.setPen(QPen(QColor(theme.WHITE), 2))
             p.drawRect(r)
-        p.setPen(Qt.white)
+        p.setPen(QColor(theme.WHITE))
         p.drawText(24, 38, "Drag around a QR code   ·   Esc to cancel")
         p.end()
 

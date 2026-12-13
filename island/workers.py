@@ -3,12 +3,14 @@ import logging
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
+
 from PySide6.QtCore import QObject, Signal
 
 
 class Workers(QObject):
     done = Signal(object, object, object)
     levels = Signal(object)
+    latency = Signal(str, float)
     progress = Signal(int)
 
     def __init__(self):
@@ -28,7 +30,7 @@ class Workers(QObject):
                 result = func()
             except Exception as exc:
                 error = exc
-                logging.debug("Background operation failed", exc_info=True)
+                logging.getLogger(__name__).debug("Background operation failed", exc_info=True)
             finally:
                 if initialized:
                     ctypes.windll.ole32.CoUninitialize()

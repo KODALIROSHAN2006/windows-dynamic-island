@@ -1,18 +1,17 @@
 """Exercise the WASAPI loopback FFT using a brief, low-level 800 Hz test tone."""
 
+import io
 import sys
 import threading
 import time
+import wave
+import winsound
 from pathlib import Path
 
 import numpy as np
-import io
-import wave
-import winsound
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from island.windows import spectrum
-
 
 if __name__ == "__main__":
     stop = threading.Event()

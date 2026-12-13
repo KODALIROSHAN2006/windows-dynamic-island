@@ -1,14 +1,15 @@
 """Small Windows adapters. Calls that may wait run on worker threads."""
 
 import ctypes as ct
-from ctypes import wintypes as wt
-from datetime import datetime, timezone
-from functools import lru_cache
-from pathlib import Path
 import subprocess
 import sys
+import threading
 import time
 import winreg
+from ctypes import wintypes as wt
+from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 
 import psutil
 from pycaw.pycaw import AudioUtilities
@@ -43,51 +44,6 @@ def set_startup(enabled):
             winreg.DeleteValue(key, RUN_NAME)
 
 
-def fullscreen(own):
-    user = ct.windll.user32
-    user.GetForegroundWindow.restype = wt.HWND
-    hwnd = user.GetForegroundWindow()
-    if not hwnd or hwnd == own:
-        return False
-    cls = ct.create_unicode_buffer(64)
-    user.GetClassNameW(wt.HWND(hwnd), cls, 64)
-    if cls.value in {"Progman", "WorkerW", "Shell_TrayWnd"}:
-        return False
-    rect = wt.RECT()
-    user.GetWindowRect(wt.HWND(hwnd), ct.byref(rect))
-
-    class Monitor(ct.Structure):
-        _fields_ = [
-            ("size", wt.DWORD),
-            ("screen", wt.RECT),
-            ("work", wt.RECT),
-            ("flags", wt.DWORD),
-        ]
-
-    monitor = Monitor()
-    monitor.size = ct.sizeof(Monitor)
-    user.MonitorFromWindow.restype = wt.HANDLE
-    handle = user.MonitorFromWindow(wt.HWND(hwnd), 2)
-    if not user.GetMonitorInfoW(wt.HANDLE(handle), ct.byref(monitor)):
-        return False
-    s = monitor.screen
-    return (
-        rect.left <= s.left
-        and rect.top <= s.top
-        and rect.right >= s.right
-        and rect.bottom >= s.bottom
-    )
-
-
-def quiet_hours():
-    state = ct.c_ulonglong(0x0D83063EA3BF1C75)
-    value, stamp, size = ct.c_uint(), ct.c_uint(), ct.c_uint(4)
-    result = ct.windll.ntdll.NtQueryWnfStateData(
-        ct.byref(state), None, None, ct.byref(stamp), ct.byref(value), ct.byref(size)
-    )
-    return bool(value.value) if result == 0 and size.value == 4 else None
-
-
 def status():
     from winrt.windows.networking.connectivity import NetworkInformation
 
@@ -114,23 +70,58 @@ def status():
         )
     )
     battery = psutil.sensors_battery()
-    return dict(
-        network=network,
-        vpn=tunnels,
-        focus=quiet_hours(),
-        charge=(battery.power_plugged, round(battery.percent)) if battery else None,
-    )
+    return {
+        "network": network,
+        "vpn": tunnels,
+        "charge": (battery.power_plugged, int(battery.percent)) if battery else None,
+    }
 
 
-def audio_state():
-
+def audio_state(source="", change=None):
     device = AudioUtilities.GetSpeakers()
-    volume = device.EndpointVolume
-    return dict(
-        volume=round(volume.GetMasterVolumeLevelScalar() * 100),
-        muted=bool(volume.GetMute()),
-        device=device.FriendlyName,
-    )
+    endpoint = device.EndpointVolume
+    session_volume = None
+    if source:
+        for session in AudioUtilities.GetAllSessions():
+            try:
+                if source_owns_process(source, session.Process):
+                    session_volume = session.SimpleAudioVolume
+                    break
+            except (psutil.Error, OSError):
+                continue
+
+    if change is not None:
+        control = session_volume if source else endpoint
+        if control is None:
+            raise OSError("Player audio session unavailable")
+        action, value = change
+        if action == "mute":
+            control.SetMute(int(not control.GetMute()), None)
+        else:
+            if action == "step":
+                current = control.GetMasterVolume() if source else control.GetMasterVolumeLevelScalar()
+                value += round(current * 100)
+            level = max(0, min(100, value)) / 100
+            if source:
+                control.SetMasterVolume(level, None)
+            else:
+                control.SetMasterVolumeLevelScalar(level, None)
+            if level > 0:
+                control.SetMute(0, None)
+
+    state = {
+        "volume": round(endpoint.GetMasterVolumeLevelScalar() * 100),
+        "muted": bool(endpoint.GetMute()),
+        "device": device.FriendlyName,
+        "form_factor": device.properties.get("{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E} 0"),
+    }
+    if session_volume is not None:
+        state["player"] = {
+            "source": source,
+            "volume": round(session_volume.GetMasterVolume() * 100),
+            "muted": bool(session_volume.GetMute()),
+        }
+    return state
 
 
 @lru_cache(maxsize=32)
@@ -178,57 +169,77 @@ def source_owns_process(source, proc):
     return False
 
 
-def adjust_volume(step=None, source=""):
+def connected_bluetooth() -> set[str]:
+    """Read connected classic Bluetooth devices without initiating an inquiry."""
+    class Search(ct.Structure):
+        _fields_ = [("size", wt.DWORD), ("authenticated", wt.BOOL), ("remembered", wt.BOOL),
+                    ("unknown", wt.BOOL), ("connected", wt.BOOL), ("inquiry", wt.BOOL),
+                    ("timeout", wt.BYTE), ("radio", wt.HANDLE)]
 
-    if source:
-        for session in AudioUtilities.GetAllSessions():
-            try:
-                proc = session.Process
-            except (psutil.Error, OSError):
-                continue
-            if source_owns_process(source, proc):
-                volume = session.SimpleAudioVolume
-                level = min(1, max(0, volume.GetMasterVolume() + step))
-                volume.SetMasterVolume(level, None)
-                if level > 0:
-                    volume.SetMute(0, None)
-                return round(level * 100)
-    device = AudioUtilities.GetSpeakers()
-    endpoint = device.EndpointVolume
-    if step is None:
-        endpoint.SetMute(int(not endpoint.GetMute()), None)
-        return round(endpoint.GetMasterVolumeLevelScalar() * 100)
-    level = min(1, max(0, endpoint.GetMasterVolumeLevelScalar() + step))
-    endpoint.SetMasterVolumeLevelScalar(level, None)
-    if level > 0:
-        endpoint.SetMute(0, None)
-    return round(level * 100)
+    class Info(ct.Structure):
+        _fields_ = [("size", wt.DWORD), ("address", ct.c_uint64), ("device_class", wt.DWORD),
+                    ("connected", wt.BOOL), ("remembered", wt.BOOL), ("authenticated", wt.BOOL),
+                    ("times", wt.WORD * 16), ("name", wt.WCHAR * 248)]
+
+    api = ct.windll["bthprops.cpl"]
+    api.BluetoothFindFirstDevice.restype = wt.HANDLE
+    query, device = Search(ct.sizeof(Search), 0, 0, 0, 1), Info(ct.sizeof(Info))
+    handle = api.BluetoothFindFirstDevice(ct.byref(query), ct.byref(device))
+    names: set[str] = set()
+    if handle:
+        try:
+            while True:
+                if device.connected and device.name:
+                    names.add(device.name)
+                if not api.BluetoothFindNextDevice(wt.HANDLE(handle), ct.byref(device)):
+                    break
+        finally:
+            api.BluetoothFindDeviceClose(wt.HANDLE(handle))
+    return names
 
 
-async def headset(output):
+async def headset(output: str):
+    from winrt.system import unbox_guid, unbox_uint8
     from winrt.windows.devices.enumeration import (
         DeviceInformation,
         DeviceInformationKind,
     )
 
     prop = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2"
+    container = "System.Devices.ContainerId"
     nodes = await DeviceInformation.find_all_async_with_kind_aqs_filter_and_additional_properties(
         "System.Devices.Present:=System.StructuredQueryType.Boolean#True",
-        [prop],
+        [prop, container],
         DeviceInformationKind.DEVICE,
     )
-    for node in nodes:
-        if (
-            node.name
-            and node.name.casefold() in output.casefold()
-            and prop in node.properties
-        ):
-            raw = node.properties[prop]
-            from winrt.system import unbox_uint8
+    # The playback endpoint and the hands-free battery service are sibling nodes.
+    def device_id(node):
+        raw = node.properties.get(container)
+        if raw is not None:
+            try:
+                return unbox_guid(raw)
+            except (TypeError, OSError):
+                return None
 
+    output_ids = {
+        device_id(node) for node in nodes if node.name.casefold() == output.casefold()
+    } - {None}
+    for node in nodes:
+        raw = node.properties.get(prop)
+        if raw is None or not node.name:
+            continue
+        name = node.name.removesuffix(" Hands-Free AG")
+        if output_ids:
+            if device_id(node) not in output_ids:
+                continue
+        elif not name or name.casefold() not in output.casefold():
+            continue
+        try:
             value = raw if isinstance(raw, int) else unbox_uint8(raw)
-            if isinstance(value, int) and 0 <= value <= 100:
-                return node.name, value
+        except (TypeError, OSError):
+            continue
+        if isinstance(value, int) and 0 <= value <= 100:
+            return name, value
 
 
 class Media:
@@ -237,6 +248,39 @@ class Media:
         self.last_active = ""
         self.art_key = None
         self.art = b""
+        self.changed = threading.Event()
+        self._lock = threading.Lock()
+        self._closed = False
+        self._source = ""
+        self._subscriptions = []
+
+    def _watch(self, session=None) -> None:
+        # WinRT callbacks only signal the existing Qt poll loop, never touch widgets.
+        with self._lock:
+            source = session.source_app_user_model_id if session else ""
+            if source == self._source and not self._closed:
+                return
+            for remove, token in self._subscriptions:
+                try:
+                    remove(token)
+                except (OSError, RuntimeError):
+                    pass
+            self._subscriptions.clear()
+            self._source = source
+            if not session or self._closed:
+                return
+            changed = self.changed
+            for name in ("timeline_properties", "playback_info", "media_properties"):
+                try:
+                    remove = getattr(session, f"remove_{name}_changed")
+                    token = getattr(session, f"add_{name}_changed")(lambda *_: changed.set())
+                    self._subscriptions.append((remove, token))
+                except (AttributeError, OSError, RuntimeError):
+                    pass  # Polling still works for players without events.
+
+    def close(self) -> None:
+        self._closed = True
+        self._watch()
 
     async def run(self, command="read", arg=None):
         from winrt.windows.media.control import (
@@ -253,6 +297,7 @@ class Media:
             self.selected = active
         self.last_active = active
         if not ids:
+            self._watch()
             self.art_key = None
             return {}
         idx = ids.index(self.selected) if self.selected in ids else 0
@@ -260,55 +305,67 @@ class Media:
             idx = (idx + arg) % len(ids)
         session = sessions[idx]
         self.selected = ids[idx]
-        if command in ("next", "previous", "toggle"):
+        if command in ("pause", "play") and arg and arg not in ids:
+            return {}
+        if command in ("pause", "play") and arg:
+            session = sessions[ids.index(arg)]
+            self.selected = arg
+        self._watch(session)
+        if command in ("next", "previous", "toggle", "pause", "play"):
             method = {
                 "next": "try_skip_next_async",
                 "previous": "try_skip_previous_async",
                 "toggle": "try_toggle_play_pause_async",
+                "pause": "try_pause_async",
+                "play": "try_play_async",
             }[command]
             if not await getattr(session, method)():
                 raise RuntimeError("Control unavailable")
-        elif command == "seek":
-            if not await session.try_change_playback_position_async(
-                int(arg * 10_000_000)
-            ):
-                raise RuntimeError("Seeking unavailable")
+        elif command == "seek" and not await session.try_change_playback_position_async(int(arg * 10_000_000)):
+            raise RuntimeError("Seeking unavailable")
         props = await session.try_get_media_properties_async()
-        playing = session.get_playback_info().playback_status == 4
-        t = session.get_timeline_properties()
-        pos = t.position.total_seconds()
-        end = t.end_time.total_seconds()
-        if playing and end > 0:
-            pos = min(
-                end,
-                pos
-                + max(
-                    0,
-                    (datetime.now(timezone.utc) - t.last_updated_time).total_seconds(),
-                ),
-            )
+        info = session.get_playback_info()
+        playing = info.playback_status == 4
+        rate = info.playback_rate
+        rate = 1. if rate is None else float(rate)
+        timeline = session.get_timeline_properties()
+        sampled = time.monotonic()
+        stamp = timeline.last_updated_time
+        pos = timeline.position.total_seconds()
+        end = timeline.end_time.total_seconds()
+        if command == "seek":
+            pos = arg
+        elif playing and end > 0 and stamp.year > 1970:
+            age = (datetime.now(UTC) - stamp).total_seconds()
+            pos = min(end, pos + max(0., age) * rate)
         key = (self.selected, props.title, props.artist, props.album_title)
         if key != self.art_key:
             self.art = b""
             if props.thumbnail:
-                stream = await props.thumbnail.open_read_async()
-                size = min(stream.size, 4_000_000)
-                reader = DataReader(stream)
-                await reader.load_async(size)
-                buf = bytearray(size)
-                reader.read_bytes(buf)
-                self.art = bytes(buf)
+                try:
+                    stream = await props.thumbnail.open_read_async()
+                    with DataReader(stream) as reader:
+                        size = await reader.load_async(min(stream.size, 4_000_000))
+                        buf = bytearray(size)
+                        reader.read_bytes(buf)
+                        self.art = bytes(buf)
+                except (OSError, RuntimeError):
+                    # A disappearing thumbnail must not interrupt timeline reports.
+                    pass
             self.art_key = key
-        return dict(
-            title=props.title,
-            artist=props.artist,
-            playing=playing,
-            source=self.selected,
-            length=end,
-            position=pos,
-            at=time.monotonic(),
-            art=self.art,
-        )
+        return {
+            "title": props.title,
+            "artist": props.artist,
+            "playing": playing,
+            "source": self.selected,
+            "length": end,
+            "position": pos,
+            "at": sampled,
+            "stamp": stamp.timestamp() if stamp.year > 1970 else sampled,
+            "rate": rate,
+            "buffering": info.playback_status == 2,
+            "art": self.art,
+        }
 
 
 def open_source(source, title=""):
@@ -352,13 +409,24 @@ def open_source(source, title=""):
         user.SetForegroundWindow(found)
 
 
-def spectrum(stop, emit):
+def spectrum(stop, emit, latency=None):
     """Read only the default output loopback stream and discard each block after FFT."""
     import numpy as np
     import pyaudiowpatch as pa
 
     with pa.PyAudio() as audio:
         device = audio.get_default_wasapi_loopback()
+        if latency:
+            # Share the existing WASAPI context. Opening another PortAudio
+            # context during endpoint changes can race native initialization.
+            try:
+                host = audio.get_host_api_info_by_type(pa.paWASAPI)
+                output = audio.get_device_info_by_index(host["defaultOutputDevice"])
+                estimate = float(output.get("defaultHighOutputLatency") or 0)
+                if 0 < estimate < 1:
+                    latency(estimate)
+            except (KeyError, ValueError, TypeError, OSError, RuntimeError):
+                pass
         rate = int(device["defaultSampleRate"])
         channels = device["maxInputChannels"]
         with audio.open(
@@ -396,13 +464,23 @@ def disable_frame(hwnd):
         dwm(wt.HWND(hwnd), attribute, ct.byref(setting), ct.sizeof(setting))
 
 
+def mouse_down() -> bool:
+    return any(ct.windll.user32.GetAsyncKeyState(button) & 0x8000 for button in (1, 2, 4))
+
+
+def animations_enabled():
+    enabled = wt.BOOL(True)
+    ct.windll.user32.SystemParametersInfoW(0x1042, 0, ct.byref(enabled), 0)
+    return bool(enabled.value)
+
+
 def shell_thumbnail(path):
-    from comtypes import GUID, IUnknown, COMMETHOD, HRESULT
+    from comtypes import COMMETHOD, GUID, HRESULT, IUnknown
     from PySide6.QtGui import QImage
 
     class ImageFactory(IUnknown):
         _iid_ = GUID("{BCC18B79-BA16-442F-80C4-8A59C30C463B}")
-        _methods_ = [
+        _methods_ = [  # noqa: RUF012 - comtypes consumes the class-level vtable
             COMMETHOD(
                 [],
                 HRESULT,
@@ -419,7 +497,7 @@ def shell_thumbnail(path):
     )
     if hr:
         return None
-    bitmap = factory.GetImage(wt.SIZE(112, 112), 0)
+    bitmap = factory.GetImage(wt.SIZE(256, 256), 0)
     try:
         image = QImage.fromHBITMAP(bitmap)
         return image.copy()

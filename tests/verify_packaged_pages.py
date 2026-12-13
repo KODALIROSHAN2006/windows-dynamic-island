@@ -1,22 +1,21 @@
 """Drive the actual Windows executable with a disposable profile and QR card."""
 
 import ctypes
-from ctypes import wintypes
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import time
+from ctypes import wintypes
+from pathlib import Path
 
 import numpy as np
 import psutil
 import zxingcpp
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
-
 from verify_executable import find_window
 
 
@@ -35,11 +34,14 @@ def main():
     card.setPixmap(QPixmap.fromImage(image))
     card.show()
     card.move(app.primaryScreen().availableGeometry().center())
-    # Retain the existing native data object, including non-text clipboard formats.
-    ole = ctypes.windll.ole32
-    original = ctypes.c_void_p()
-    if ole.OleGetClipboard(ctypes.byref(original)) < 0:
-        raise RuntimeError("Cannot preserve the current clipboard")
+    # Materialize data before the QR copy invalidates the old OLE clipboard proxy.
+    original = QMimeData()
+    source = clipboard.mimeData()
+    if source:
+        for fmt in source.formats():
+            original.setData(fmt, source.data(fmt))
+        if source.hasImage():
+            original.setImageData(source.imageData())
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmp:
         prefs = Path(tmp) / "DynamicIslandPython" / "preferences.json"
@@ -67,21 +69,28 @@ def main():
                 handle = wintypes.HWND(hwnd)
                 ratio = user.GetDpiForWindow(handle) / 96
 
-                def click(x, y, right=False):
+                def click(x, y, right=False, middle=False, hold=False):
                     xy = round(x * ratio) | (round(y * ratio) << 16)
                     point = wintypes.POINT(round(x * ratio), round(y * ratio))
                     user.ClientToScreen(handle, ctypes.byref(point))
                     user.SetCursorPos(point.x, point.y)
                     QTest.qWait(80)
                     down, up, button = (0x204, 0x205, 2) if right else (0x201, 0x202, 1)
+                    if middle:
+                        down, up, button = 0x207, 0x208, 16
                     user.SendMessageW(handle, down, button, xy)
+                    if hold:
+                        QTest.qWait(455)
                     user.SendMessageW(handle, up, 0, xy)
-                    # When switching to a shorter page, follow it before its
-                    # normal pointer-leave timeout closes the panel.
-                    inside = wintypes.POINT(round(65 * ratio), round(16 * ratio))
+                    # The window recenters during expansion. Follow its new
+                    # geometry before the 550 ms pointer-leave timer expires.
+                    QTest.qWait(280)
+                    rect = wintypes.RECT()
+                    user.GetClientRect(handle, ctypes.byref(rect))
+                    inside = wintypes.POINT(rect.right // 2, round(16 * ratio))
                     user.ClientToScreen(handle, ctypes.byref(inside))
                     user.SetCursorPos(inside.x, inside.y)
-                    QTest.qWait(850)
+                    QTest.qWait(240)
 
                 def height(expected):
                     rect = wintypes.RECT()
@@ -90,21 +99,30 @@ def main():
                     assert abs(actual - expected) <= 4, (actual, expected)
 
                 QTest.qWait(1200)
+                click(45, 15, middle=True)
+                height(132)
+                click(45, 15, middle=True)
+                click(45, 15, hold=True)
+                height(132)
                 click(45, 15, right=True)
-                height(340)
-                click(100, 224)
-                height(374)
-                click(90, 50)
-                assert json.loads(prefs.read_text())["lyrics"]
+                height(336)
+                click(45, 15, right=True)
+                click(45, 15, right=True)
+                height(336)
+                click(100, 252)
+                height(232)
+                click(90, 58)
+                assert json.loads(prefs.read_text())["dnd"]
+                click(100, 104)
+                height(282)
+                click(100, 134)
+                assert json.loads(prefs.read_text())["bars"] == "Dots"
                 click(33, 16)
-                height(340)
-                click(100, 264)
-                height(382)
-                click(278, 358)
-                assert json.loads(prefs.read_text())["accent"] == "Violet"
+                height(232)
                 click(33, 16)
-                click(100, 184)
-                height(104)
+                height(336)
+                click(100, 206)
+                height(134)
                 card.raise_()
                 QTest.qWait(150)
                 click(100, 48)
@@ -119,11 +137,12 @@ def main():
                 )
             finally:
                 user.SetCursorPos(cursor.x, cursor.y)
+                if clipboard.text() == payload:
+                    clipboard.setMimeData(original)
+                    QTest.qWait(100)
+                    ctypes.windll.ole32.OleFlushClipboard()
                 if hwnd:
                     user.PostMessageW(wintypes.HWND(hwnd), 16, 0, 0)
-                if clipboard.text() == payload:
-                    ole.OleSetClipboard(original)
-                    ole.OleFlushClipboard()
                 if not hwnd and proc.poll() is None:
                     proc.terminate()
                 proc.wait(timeout=20)

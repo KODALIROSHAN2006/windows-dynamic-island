@@ -1,23 +1,13 @@
 # Changelog
 
-## 1.2.1
+## 1.0
 
-- Restored the original 81-frame earbud connection animation with its turn, drop, sway, battery fill and low-charge shake. Reduced motion shows a still frame.
-- Updated the README preview and Vijayawada demo. Bluetooth detection, battery tracking and DND remain unchanged.
+[Windows x64 installer and SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.0)
 
-### Install
+- **Playback** — Follow synchronized lyrics, seek through tracks and switch between Windows media sessions.
+- **Quick controls** — Adjust volume or supported display brightness, toggle mute and manage Do Not Disturb.
+- **Bluetooth** — See the animated earbud notification and available charge. Resume playback after a disconnect.
+- **File Shelf** — Keep up to ten recent items, including dropped files, screenshots and clipboard data. [Review privacy and storage](docs/GUIDE.md#privacy).
+- **Desktop tools** — Check the weather, run a countdown or scan a QR code on screen.
 
-Use the x64 installer or extract the portable ZIP and run DynamicIslandPython.exe. Quit the old instance before upgrading. The shelf automatically stores recent clipboard items and screenshots locally.
-
-## 1.2.0
-
-Rebuild of the 1.1.0 Python edition in an independent repository.
-
-- New dark Qt interface, Lucide controls, quick actions, two-column clock and a four-row Settings panel.
-- System volume and supported-panel brightness from separate wheel zones. Player volume stays session-specific.
-- Absolute-time countdown, progress ring, animated finish and a looping Windows alarm.
-- Ten-item local shelf with clipboard privacy filters, screenshot catch-up, drop ingestion and recovery.
-- Parallel synchronized lyric search, playback clock correction, headset notifications, disconnect pause and battery alerts.
-- Retired the rim, accent and hover choices, manual source selection, cursor effects, separate lyric screen and shelf file picker.
-
-Install the x64 setup executable or extract the portable ZIP. Quit earlier versions and back up the shared profile before switching. The legacy shelf is not migrated. See [the verification report](docs/VERIFICATION.md) for verification limits.
+[Installation and manual updates](docs/GUIDE.md#install-and-update) · [Known limitations](docs/VERIFICATION.md)

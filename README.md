@@ -6,7 +6,9 @@ Control music, follow synced lyrics and drop files for later, all from a small p
 
 **[Download the Windows x64 installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0/DynamicIslandPython-v1.0-windows-x64-setup.exe)** · [Release notes and SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.0)
 
-Python is included. The File Shelf automatically saves recent clipboard items and screenshots on your PC. [Review the privacy guide](docs/GUIDE.md#privacy) before launching.
+Python is included. [Verify the installer](docs/GUIDE.md#verify-your-download) before running it.
+
+> **Privacy** — File Shelf automatically saves recent clipboard items and screenshots on your PC. [See what it stores and how to clear it](docs/GUIDE.md#privacy).
 
 ## Now Playing
 
@@ -19,7 +21,7 @@ Click the pill to see album art, lyrics and playback controls. Drag the progress
 
 ## Get started
 
-1. Quit any running copy, run the installer and open **Dynamic Island** from the Windows Start menu.
+1. Quit any running copy, run the installer and open **Dynamic Island** from the Windows Start menu. For updates, follow the [manual update guide](docs/GUIDE.md#install-and-update).
 2. Start a song in a player that supports Windows media controls. Click the pill to expand it.
 3. Right-click for the menu. Choose **Settings → Appearance** to adjust the size, top gap, equalizer and player background.
 
@@ -61,9 +63,9 @@ The island briefly shows the connected device and its charge when Windows provid
   <img src="docs/images/Weather.png" width="326" alt="Daytime forecast design preview for Vijayawada">
 </p>
 
-The Vijayawada cards are static design previews. The released layout can differ. [User guide and troubleshooting](docs/GUIDE.md) · [Development history](CHANGELOG.md) · [Report a bug](https://github.com/KODALIROSHAN2006/windows-dynamic-island/issues/new/choose)
+The Vijayawada cards are static design previews. The released layout can differ. [User guide and troubleshooting](docs/GUIDE.md) · [What’s included](CHANGELOG.md) · [Report a bug](https://github.com/KODALIROSHAN2006/windows-dynamic-island/issues/new/choose)
 
-## Inside the project
+## How it works
 
 The Python 3.13 app draws the overlay with PySide6. WinRT reads playback sessions, Core Audio controls volume and a monotonic clock keeps lyrics moving between player reports. A single worker serializes shelf imports so simultaneous drops and clipboard events share one history.
 

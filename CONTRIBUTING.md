@@ -23,7 +23,7 @@ For isolated previews, use `main.py --view MediaBig` or `main.py --headset 70 --
 .\package.ps1 -UseExistingBuild -Compiler "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
 ```
 
-For a clean build and packaging in one command, omit `-UseExistingBuild`. Pass your actual compiler path if installed elsewhere. For each artifact, substitute its path in `certutil -hashfile dist\DynamicIslandPython.exe SHA256` and compare against `dist\SHA256SUMS.txt`.
+For a clean build and packaging in one command, omit `-UseExistingBuild`. Pass your actual compiler path if installed elsewhere. Run `.\.venv\Scripts\python.exe -m tests.verify_dist` to validate the local build outputs. These are development artifacts. The public release offers only the Windows x64 installer.
 
 ## Test a change
 
@@ -35,7 +35,7 @@ For a clean build and packaging in one command, omit `-UseExistingBuild`. Pass y
 
 ## Release checklist
 
-1. Update `island/__init__.py`, the changelog and versioned README download links together. Keep the standalone asset name `DynamicIslandPython.exe` for the updater.
-2. Run the checks above and review Windows CI. A matching version tag creates a draft release.
-3. Review the draft notes, compare all three hashes, and test the installer and portable ZIP on Windows before publishing.
-4. Verify public downloads and the latest-release endpoint. Move superseded releases to drafts to retain assets and tags while keeping a single public release.
+1. Confirm the intended tag, internal build version and changelog entry before tagging. The current public label differs from the internal application version. The automated draft workflow requires a tag that matches the internal version.
+2. Review Windows CI and verify the package hashes. Test installation and upgrades on Windows.
+3. Publish only the verified Windows x64 installer. Include its SHA-256 value in the release notes. Keep developer artifacts out of the release.
+4. Verify the public download and update the README and user guide. Document manual updates while the release format differs from the in-app updater’s requirements.

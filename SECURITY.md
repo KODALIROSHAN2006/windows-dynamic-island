@@ -10,4 +10,4 @@ The [user guide](docs/GUIDE.md#privacy) explains what is stored locally and whic
 
 ## Downloads
 
-Use the [current release](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest). Compare your file with the published SHA-256 manifest. Matching checksums verify file integrity. They do not establish publisher identity. Only configure a release feed you trust.
+Use the [current release](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest). Follow the [verification steps](docs/GUIDE.md#verify-your-download) to compare the installer with the SHA-256 value in the release notes. Matching checksums verify file integrity. They do not establish publisher identity.

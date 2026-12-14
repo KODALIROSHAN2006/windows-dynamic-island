@@ -25,7 +25,7 @@ flowchart LR
 | Event delivery | [engine.py](../island/engine.py) | The GUI drains worker callbacks. Revision checks prevent late city results from replacing newer ones. |
 | Lyrics | [lyrics.py](../island/lyrics.py), [model.py](../island/model.py) | Six providers race for a synced result. The playback clock corrects drift between reports. |
 | File Shelf | [shelf.py](../island/shelf.py) | One queue serializes imports. Cached copies survive source deletion. JSON updates use atomic replacement and a backup. |
-| Packaging | [PyInstaller spec](../DynamicIslandPython.spec), [package.ps1](../package.ps1) | A single executable is shared by the installer, portable ZIP and updater. |
+| Packaging | [PyInstaller spec](../DynamicIslandPython.spec), [package.ps1](../package.ps1) | PyInstaller bundles the application and Inno Setup creates the Windows x64 installer. |
 
 ## Trade-offs
 
@@ -33,4 +33,4 @@ The player uses the metadata and transport controls that the active Windows sess
 
 The shelf trades disk use for a reliable copy of each item. A ten-item cap limits history, while the per-file limit is 50 MiB. Text is capped at 20,000 characters. Read the [privacy guide](GUIDE.md#privacy) before using it with sensitive content.
 
-[Reference audit](https://github.com/KODALIROSHAN2006/windows-dynamic-island/blob/main/docs/AUDIT.md) · [Contributing](../CONTRIBUTING.md)
+[Verification and limitations](VERIFICATION.md) · [Contributing](../CONTRIBUTING.md)

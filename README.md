@@ -2,7 +2,11 @@
 
 **A compact Windows music player, timer and file shelf that stays at the top of your screen.** Follow a song line by line, change tracks without switching windows, or drop a file onto the island for later.
 
-![Expanded player with Night Drive artwork, synchronized lyrics, seek bar and media controls](docs/images/MediaBig.png)
+## Now Playing
+
+<img src="docs/images/now-playing.png" width="300" alt="Now playing">
+
+Follow synced lyrics and control playback as The Weeknd's *Die For You* plays.
 
 **Version 1** · Windows x64 · Python 3.13 · PySide6 · [MIT](LICENSE) · [Verification and limits](PARITY.md)
 
@@ -20,12 +24,6 @@ The shelf automatically saves clipboard content and screenshots locally. Read [P
 
 ![Menu containing Timer, File Shelf, Weather, Screen QR Code, Settings and Quit Island](docs/images/Menu.png)
 ![Four settings rows including manual Do Not Disturb](docs/images/Settings.png)
-
-## Now Playing
-
-<img src="docs/images/now-playing.png" width="300" alt="Now playing">
-
-Follow synced lyrics and control playback as The Weeknd's *Die For You* plays.
 
 ## Everyday controls
 

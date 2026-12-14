@@ -43,8 +43,13 @@ The shelf automatically saves clipboard content and screenshots locally. Read [P
 
 The expanded clock shows the date, weather, battery and Bluetooth audio. Select the city on **Weather** to search by name, or use Windows location. The forecast uses Celsius. Bluetooth status depends on what the active output and Windows device records expose. A disconnected headset can pause the current session and offer Resume. DND is manual. It suppresses event alerts and silences the timer while leaving its finish message visible.
 
-![Clock with two columns of time, date, weather and charge information](docs/images/IdleBig.png)
-![Vijayawada at night with a crescent moon and five hourly forecasts](docs/images/Weather.png)
+<p align="center">
+  <img src="docs/images/IdleBig.png" width="392" alt="Vijayawada at 12:43 PM, 30°C, battery charging at 35% and Bluetooth disconnected"><br><br>
+  <img src="docs/images/Weather.png" width="408" alt="Vijayawada weather, partly cloudy, feels like 34°C, with hourly forecasts from noon through 4 PM">
+</p>
+
+These design previews show a snapshot of Vijayawada weather from Open-Meteo and the Windows battery reading at capture time. The Bluetooth icon illustrates the disconnected state. The images are static and may differ from the released layout.
+
 ### Bluetooth connection
 
 When Windows switches to your earbuds, the pill expands to show the device name and available battery percentage. It returns to the clock or player after 3.6 seconds. The animation uses 81 rendered views of the earbuds. [Artwork credits](CREDITS.md).
@@ -60,7 +65,7 @@ When Windows switches to your earbuds, the pill expands to show the device name 
 
 ![Running timer with stop, pause and remaining time](docs/images/TimerBig.png)
 
-Captured from the Qt app with sample data. The weather preview shows an evening in Vijayawada. The animation uses a simulated Bluetooth connection and the real notification renderer.
+The Bluetooth animation uses a simulated connection and the app’s notification renderer.
 
 ## Privacy
 

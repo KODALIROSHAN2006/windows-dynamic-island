@@ -21,6 +21,12 @@ The shelf automatically saves clipboard content and screenshots locally. Read [P
 ![Menu containing Timer, File Shelf, Weather, Screen QR Code, Settings and Quit Island](docs/images/Menu.png)
 ![Four settings rows including manual Do Not Disturb](docs/images/Settings.png)
 
+## Now Playing
+
+<img src="docs/images/now-playing.png" width="300" alt="Now playing">
+
+Follow synced lyrics and control playback as The Weeknd's *Die For You* plays.
+
 ## Everyday controls
 
 | Action | Result |

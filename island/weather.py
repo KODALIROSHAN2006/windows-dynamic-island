@@ -8,6 +8,7 @@ from typing import Any, cast
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from . import __version__
 from .model import Place
 
 
@@ -15,7 +16,11 @@ def fetch(url: str, params: dict[str, Any] | None = None) -> Any:
     if params:
         url += "?" + urlencode(params)
     req = Request(
-        url, headers={"User-Agent": "DynamicIslandPython/1.2", "Accept-Language": "en"}
+        url,
+        headers={
+            "User-Agent": f"DynamicIslandPython/{__version__}",
+            "Accept-Language": "en",
+        },
     )
     with urlopen(req, timeout=8) as response:
         return json.load(response)

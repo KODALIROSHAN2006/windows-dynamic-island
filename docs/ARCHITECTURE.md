@@ -24,6 +24,7 @@ flowchart LR
 | Windows APIs | [platform_win.py](../island/platform_win.py), [devices.py](../island/devices.py) | WinRT reads sessions. Core Audio separates endpoint volume from application volume. |
 | Event delivery | [engine.py](../island/engine.py) | The GUI drains worker callbacks. Revision checks prevent late city results from replacing newer ones. |
 | Lyrics | [lyrics.py](../island/lyrics.py), [model.py](../island/model.py) | Six providers race for a synced result. The playback clock corrects drift between reports. |
+| Updates | [releases.py](../island/releases.py) | Compares numeric versions with an optional patch component. Checks the repository, tag and asset URL, then verifies size and SHA-256 before a packaged app launches setup. |
 | File Shelf | [shelf.py](../island/shelf.py) | One queue serializes imports. Cached copies survive source deletion. JSON updates use atomic replacement and a backup. |
 | Packaging | [PyInstaller spec](../DynamicIslandPython.spec), [package.ps1](../package.ps1) | PyInstaller bundles the application and Inno Setup creates the Windows x64 installer. |
 

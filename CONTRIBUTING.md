@@ -35,7 +35,7 @@ For a clean build and packaging in one command, omit `-UseExistingBuild`. Pass y
 
 ## Release checklist
 
-1. Confirm the intended tag, internal build version and changelog entry before tagging. The current public label differs from the internal application version. The automated draft workflow requires a tag that matches the internal version.
+1. Match the numeric version in [island/__init__.py](island/__init__.py) to the changelog heading. Prefix that version with a lowercase v for the Git tag.
 2. Review Windows CI and verify the package hashes. Test installation and upgrades on Windows.
 3. Publish only the verified Windows x64 installer. Include its SHA-256 value in the release notes. Keep developer artifacts out of the release.
-4. Verify the public download and update the README and user guide. Document manual updates while the release format differs from the in-app updater’s requirements.
+4. Verify the public download and update the README and user guide. Test update discovery and checksum validation against the published installer. Keep manual steps for users of the original v1.0 installer.

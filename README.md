@@ -21,9 +21,11 @@ Click the pill to see album art, lyrics and playback controls. Drag the progress
 
 ## Get started
 
-1. Quit any running copy, run the installer and open **Dynamic Island** from the Windows Start menu. For updates, follow the [manual update guide](docs/GUIDE.md#install-and-update).
+1. Quit any running copy, run the installer and open **Dynamic Island** from the Windows Start menu.
 2. Start a song in a player that supports Windows media controls. Click the pill to expand it.
 3. Right-click for the menu. Choose **Settings → Appearance** to adjust the size, top gap, equalizer and player background.
+
+**Updating v1.0** — Use the [manual update guide](docs/GUIDE.md#install-and-update). The installer is unchanged. The updated version check and installer support are available in the main branch only.
 
 <p align="center">
   <img src="docs/images/Menu.png" width="255" alt="Main menu with Timer, File Shelf, Weather, Screen QR Code, Settings and Quit Island">

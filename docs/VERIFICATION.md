@@ -15,7 +15,7 @@ These results describe tests performed during development. Offline previews exer
 | Volume, Brightness, Audio | System endpoint on wheel and Quick, player session on player slider. WMI on supported panels. | Real read-only volume and brightness probes. Mocked clamp and mute. WMI input parameters validated without changing hardware. |
 | Headset, Disconnected | Present-device match against output even without charge, live battery row, original procedural device motion and disconnect pause/Resume. | Active device matched on Windows. Injected connect, charge update, two misses, pause and DND verified. No physical reconnect or pixel comparison with the tag. |
 | Charge, Focus, Network, privacy dots | Network and VPN, thresholds, plug events, once-per-session full battery, manual DND and microphone/camera-use indicators. | Battery sequence tested with fixtures. Native connectivity read. Real state transitions pending. |
-| Updates | [Manual installation](GUIDE.md#install-and-update) from GitHub Releases. | The in-app updater requires a three-part version and a standalone executable. The public installer-only release does not meet these requirements. |
+| Updates | [Manual installation](GUIDE.md#install-and-update) from GitHub Releases. | Source checks recognized v1.0 as current and selected the x64 installer for a simulated older version. Size and SHA-256 matched. Installer launch was mocked. Installation and restart remain unverified. |
 
 ## Measurement notes
 

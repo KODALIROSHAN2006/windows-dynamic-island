@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Aligned the source version and HTTP client identification with v1.0.
+- Fixed update checks for two-part tags and added verified Windows installer support. The published v1.0 installer remains unchanged.
+
 ## 1.0
 
 [Windows x64 installer and SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.0)

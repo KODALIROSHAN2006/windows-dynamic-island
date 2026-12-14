@@ -11,6 +11,7 @@ from pathlib import Path
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication
 
+from island import earbuds
 from island import theme as t
 from island.devices import Audio
 from island.engine import Popup
@@ -135,6 +136,8 @@ def main() -> int:
         app.commitDataRequest.connect(lambda _: u.shelf.flush())
         try:
             if args.smoke_test:
+                if earbuds.sheet().isNull():
+                    return 1
                 u.motion = False
                 for name in SIZES:
                     preview(u, name)

@@ -90,7 +90,7 @@ def run(clock: MagicMock) -> None:
         frames = []
         u.motion = True
         # Render the real notification at fixed frame times, including dismissal.
-        for i in range(105):
+        for i in range(120):
             with patch("time.monotonic", return_value=100 + i * 0.04):
                 if i == 10:
                     u.engine.pair("Earbuds", ("Earbuds", 70))
@@ -105,7 +105,7 @@ def run(clock: MagicMock) -> None:
             frames.append(canvas)
 
         frames[0].save(
-            out / "pair.gif",
+            Path("build/pair-transition.gif"),
             save_all=True,
             append_images=frames[1:],
             duration=40,

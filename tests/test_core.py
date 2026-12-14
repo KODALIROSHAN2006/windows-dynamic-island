@@ -174,6 +174,15 @@ class Case(unittest.TestCase):
         device = e.output.device
         e.pair(device, devices.match(device, [("Test Buds", "BTH", None)]))
         self.assertEqual(u.resolve(), "Headset")
+        from island import earbuds
+
+        assert e.notice
+        self.assertAlmostEqual(e.notice.until - e.notice.start, 3.6)
+        self.assertEqual(
+            (earbuds.sheet().width(), earbuds.sheet().height()), (1296, 1008)
+        )
+        self.assertEqual(earbuds.sway(0, -140, 0.9, 11, 1.25), -140)
+        self.assertAlmostEqual(earbuds.sway(0.98, -140, 0.9, 11, 1.25), 0)
         self.assertEqual(art.pose(0), (12.0, 26.0))
         self.assertAlmostEqual(art.pose(3)[0], 32, places=5)
         e.notice = None
@@ -356,12 +365,12 @@ class Case(unittest.TestCase):
             fetch.return_value = {"tag_name": "v1.1.0"}
             self.assertTrue(releases.latest()["current"])
             fetch.return_value = {
-                "tag_name": "v1.2.1",
+                "tag_name": "v1.2.2",
                 "assets": [{"name": releases.ASSET, "digest": "sha256:" + "a" * 64}],
             }
-            self.assertEqual(releases.latest()["tag_name"], "1.2.1")
+            self.assertEqual(releases.latest()["tag_name"], "1.2.2")
             fetch.return_value = {
-                "tag_name": "v1.2.1",
+                "tag_name": "v1.2.2",
                 "assets": [{"name": releases.ASSET}],
             }
             with self.assertRaises(ValueError):

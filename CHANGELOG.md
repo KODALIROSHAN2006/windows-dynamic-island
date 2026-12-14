@@ -1,3 +1,12 @@
+# 1.2.1
+
+- Restored the original 81-frame earbud connection animation with its turn, drop, sway, battery fill and low-charge shake. Reduced motion shows a still frame.
+- Updated the README preview and Vijayawada night demo. Bluetooth detection, battery tracking and DND remain unchanged.
+
+## Install
+
+Use the x64 installer or extract the portable ZIP and run DynamicIslandPython.exe. Quit the old instance before upgrading. The shelf automatically stores recent clipboard items and screenshots locally.
+
 # 1.2.0
 
 Rebuild of the 1.1.0 Python edition in an independent repository.

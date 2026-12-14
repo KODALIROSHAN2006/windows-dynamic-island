@@ -1,8 +1,8 @@
-# Verification and parity · 1.2.0
+# Verification and parity · 1.2.1
 
 Reference: read-only export of v1.1.0 at 9b30b8b. See [the inventory](AUDIT.md). The following groups cover the 23 named overlay views plus the preview variations. An offline preview exercises rendering without sending hardware commands.
 
-| 1.1.0 surface or service | 1.2.0 behavior | Evidence and limits |
+| 1.1.0 surface or service | 1.2.1 behavior | Evidence and limits |
 |---|---|---|
 | Idle, IdleBig | Twelve-hour clock, small AM/PM, date and right-side weather, power and audio status. No shelf badge. | Qt render sweep. Physical mixed-DPI displays pending. |
 | Media, MediaBig, Toast | WinRT player, art, previous/next, toggle, session cycle, seek, source launch, app volume, WASAPI bands, 30-second paused grace and a timer shortcut. Track changes use a two-second alert. | Offline sample and clock tests. No active media session during device probing. Source-specific controls, spectrum and app volume require live testing. |
@@ -22,7 +22,7 @@ Reference: read-only export of v1.1.0 at 9b30b8b. See [the inventory](AUDIT.md).
 - The 15-second source run sampled 99.92% at start, 49.96% at 7.5 seconds and zero at expiry. The finish handler completed 33 ms after the deadline. Colors at 10, 5 and 1 seconds were #FBBF24, #FD8C2B and #FF6431. The ring test samples 360 points on the rendered SVG. The shake function reached +6 and −6 logical pixels and repeated at 1.5 seconds. A 742,784-byte in-memory Windows alarm was loaded and its playback buffer was active. Space dismissed it in 67 ms. This does not establish speaker output or fade audibility.
 - The synthetic three-minute lyric test sampled every 16 ms, injecting ±80 ms jitter every 352 ms. Peak clock error was 79.25 ms and final error was −39.50 ms. Including the 150 ms fallback gives a conservative 229.25 ms bound in the simulation. Live output latency is unknown.
 - The render harness exercised 28 registered states at ten sizes and two Qt image scales. All 560 renders had in-bounds hit targets. The separate picker is exercised by navigation tests. This is not an exhaustive text or physical DPI guarantee.
-- The new surface, resizing, hover motion, backdrop and player effects are independently drawn. Original elastic pull and split secondary bubble contours are not pixel-reproduced. The rebuilt pairing motion follows the tag's formula. There are no later C# sprite assets in this reference.
+- The new surface, resizing, hover motion, backdrop and player effects are independently drawn. Original elastic pull and split secondary bubble contours are not pixel-reproduced. The earbud notification uses the separately approved 1.28.0 frame sheet and 3.6-second motion. Headphones and speakers retain the 1.1.0 movement.
 
 ## Windows acceptance still needed
 

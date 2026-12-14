@@ -1,6 +1,7 @@
 from PySide6.QtGui import QColor
 
 BLUE = "#0A84FF"
+EARBUD_CHARGE = "#39CF71"
 ON = "#30D158"
 DANGER = "#FF453A"
 AMBER = "#FBBF24"

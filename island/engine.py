@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from queue import SimpleQueue
 from typing import Any
 
-from . import devices, releases, weather
+from . import devices, earbuds, releases, weather
 from . import platform_win as win
 from .lyrics import Catalogues, Lines
 from .model import FIXED, Place, Position, Settings
@@ -226,6 +226,7 @@ class Engine:
                     "Headset",
                     name,
                     S["Low" if pct is not None and pct <= 20 else "Connected"],
+                    stay=earbuds.STAY if earbuds.matches(name) else 3.,
                 )
 
     def volume(self, action: str = "", value: int = 0, player: bool = False) -> None:

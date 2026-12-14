@@ -8,14 +8,14 @@
 
 ## Install
 
-**[Download Windows installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.0/DynamicIslandPython-1.2.0-windows-x64-setup.exe)** | [Portable ZIP](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.0/DynamicIslandPython-1.2.0-windows-x64-portable.zip) | [Standalone EXE](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.0/DynamicIslandPython.exe) | [SHA-256 checksums](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.0/SHA256SUMS.txt)
+**[Download Windows installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/DynamicIslandPython-1.2.1-windows-x64-setup.exe)** | [Portable ZIP](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/DynamicIslandPython-1.2.1-windows-x64-portable.zip) | [Standalone EXE](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/DynamicIslandPython.exe) | [SHA-256 checksums](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/SHA256SUMS.txt)
 
-[Release notes](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.2.0) | [Build from source](#build-from-source)
+[Release notes](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.2.1) | [Build from source](#build-from-source)
 
 The shelf automatically saves clipboard content and screenshots locally. Read [Privacy](#privacy) before launching.
 
 1. Quit any other copy of Dynamic Island first. The normal app shares its single-instance lock and Windows profile with the earlier Python edition. Back up that profile before switching versions.
-2. Run **DynamicIslandPython-1.2.0-windows-x64-setup.exe** and open **Dynamic Island** from Start. Alternatively, extract the portable ZIP and double-click **DynamicIslandPython.exe**. Both include Python.
+2. Run **DynamicIslandPython-1.2.1-windows-x64-setup.exe** and open **Dynamic Island** from Start. Alternatively, extract the portable ZIP and double-click **DynamicIslandPython.exe**. Both include Python.
 3. Right-click the pill for the menu. Open **Settings → Appearance** to adjust size, top gap, equalizer, progress and background. Choose **Lyric transition** for Smooth, Wave or Drum.
 
 ![Menu containing Timer, File Shelf, Weather, Screen QR Code, Settings and Quit Island](docs/images/Menu.png)
@@ -47,9 +47,9 @@ The expanded clock shows the date, weather, battery and Bluetooth audio. Select 
 ![Vijayawada at night with a crescent moon and five hourly forecasts](docs/images/Weather.png)
 ### Bluetooth connection
 
-When Windows switches to your earbuds, the pill expands to show the device name and available battery percentage. It returns to the clock or player after three seconds.
+When Windows switches to your earbuds, the pill expands to show the device name and available battery percentage. It returns to the clock or player after 3.6 seconds. The animation uses 81 rendered views of the earbuds. [Artwork credits](CREDITS.md).
 
-![Dynamic Island expanding to show connected earbuds at 70% and returning to the clock](docs/images/pair.gif)
+![Earbuds turning and settling beside the Connected label and 70% charge](docs/images/pair.gif)
 
 ### Tools
 

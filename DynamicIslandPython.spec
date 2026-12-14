@@ -9,6 +9,7 @@ city_data = Path(geonamescache.__file__).parent / "data"
 datas = [(str(city_data / name), "geonamescache/data") for name in ("cities15000.json", "countries.json")]
 datas += [(str(root / name), ".") for name in ("CREDITS.md", "LICENSE", "COPYING-GPL-3.0.txt")]
 datas += [(str(root / 'island/icons.json'),'island'),(str(root / 'assets/island.ico'),'assets'),(str(root/'LUCIDE-LICENSE.txt'),'.')]
+datas.append((str(root / 'assets/Earbuds.png'), 'assets'))
 pins = (root / 'constraints-win64.txt').read_text().splitlines()
 packages = {line.split('==')[0].lower().replace('_', '-') for line in pins}
 for dist in distributions():

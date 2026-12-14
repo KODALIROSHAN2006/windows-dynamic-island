@@ -7,7 +7,7 @@ import time
 from PySide6.QtCore import QDateTime, QLocale, QPointF, QRectF
 from PySide6.QtGui import QColor, QFontMetricsF
 
-from . import __version__, art
+from . import __version__, art, earbuds
 from . import theme as t
 from .components import BackButton, MenuRow, Picker, Slider, Surface
 from .strings import LABELS as S
@@ -414,15 +414,24 @@ def notice(c: Surface, view: str) -> None:
     elif view == "Headset" and e.headset:
         name, pct = e.headset
         low = pct is not None and pct <= 20
-        ink = t.DANGER if low else t.ON
+        buds = earbuds.matches(name)
+        ink = t.DANGER if low else t.EARBUD_CHARGE if buds else t.ON
         age = max(0.0, time.monotonic() - note.start) if u.motion else 10.0
-        art.device(c.p, name, 39, 32, 1, age)
+        if buds:
+            earbuds.draw_device(c.p, earbuds.sheet(), age if u.motion else None, low)
+        else:
+            art.device(c.p, name, 39, 32, 1, age)
         c.text(name, 73, 11, 152, 23, 15, align="left")
         c.text(note.detail, 73, 35, 153, 18, 12, ink, "left", False)
         if pct is not None:
             c.text(f"{pct}%", 224, 13, 76, 24, 20, ink, "right")
             c.box(269, 41, 29, 8, t.TRACK, 3)
-            c.box(270, 42, 27 * pct / 100 * min(1.0, age * 3), 6, ink, 2)
+            progress = (
+                1 - (1 - min(1.0, max(0.0, (age - 0.25) / 0.7))) ** 3
+                if buds
+                else min(1.0, age * 3)
+            )
+            c.box(270, 42, 27 * pct / 100 * progress, 6, ink, 2)
     elif view == "Disconnected":
         c.text(note.title, 18, 9, 190, 24, 14, align="left")
         c.text(note.detail, 18, 33, 190, 21, 12, t.SECOND, "left")

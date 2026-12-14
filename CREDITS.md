@@ -6,7 +6,9 @@ The MIT license in this directory covers the original contributions to this Pyth
 
 The behavior and visual reference is **DynamicIsland 1.28.0** by **mihailkotovski**, distributed as a Windows WPF application. This project is an independent Python port with English localization. Credit for the original interaction design belongs to the upstream project. [Original project](https://github.com/mihailkotovski/DynamicIsland)
 
-The two supplied source archives contain no project-wide LICENSE, COPYING file, or code-license grant in their README or project file. Their availability alone does not establish redistribution terms for the original source. This project uses newly authored Python code and system typography. The upstream binary, XAML, C#, screenshots, SF Pro fonts, SF Symbols outlines and rendered device sprites are excluded.
+The two supplied source archives contain no project-wide LICENSE, COPYING file, or code-license grant in their README or project file. Their availability alone does not establish redistribution terms for the original source. This project uses newly authored Python code and system typography. The upstream binary, XAML, C#, screenshots, SF Pro fonts, SF Symbols outlines and other device sheets are excluded.
+
+**Earbud animation.** [AirPods (3rd generation) by polyman](https://sketchfab.com/3d-models/airpods-3e-generation-ed331e742ab944e683dcddd59ab0713e), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The upstream project removed the case and rendered [81 views in Blender](https://github.com/mihailkotovski/DynamicIsland/blob/v1.28.0/Gadgets/Earbuds.png). The unchanged sheet and animated Qt preview are published with permission confirmed by the project owner. They are excluded from the Python MIT grant.
 
 The upstream font notes identify Apple’s separate terms. The upstream README credits the AirPods and AirPods Max models to polyman, and the JBL Charge 3 model to Aleksei Rozumnyi, under CC BY 4.0. Those credits describe the reference build. [Apple fonts](https://developer.apple.com/fonts/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 

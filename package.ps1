@@ -19,7 +19,14 @@ try {
     $setup = "DynamicIslandPython-$version-windows-x64-setup.exe"
     Copy-Item -LiteralPath (Join-Path $stage $setup) -Destination (Join-Path "dist" $setup) -Force
     $portable = "dist\DynamicIslandPython-$version-windows-x64-portable.zip"
-    Compress-Archive -LiteralPath dist\DynamicIslandPython.exe,LICENSE,COPYING-GPL-3.0.txt,CREDITS.md,README.md,PARITY.md,CHANGELOG.md,CONTRIBUTING.md,LUCIDE-LICENSE.txt,SECURITY.md,AUDIT.md,audit,docs -DestinationPath $portable -Force
+    # Include the public guide and previews without the historical source inventory.
+    $bundle = Join-Path $stage "portable"
+    $guides = Join-Path $bundle "docs"
+    New-Item -ItemType Directory -Path $guides -Force | Out-Null
+    Copy-Item -LiteralPath dist\DynamicIslandPython.exe,LICENSE,COPYING-GPL-3.0.txt,CREDITS.md,README.md,CHANGELOG.md,CONTRIBUTING.md,LUCIDE-LICENSE.txt,SECURITY.md -Destination $bundle
+    Copy-Item -LiteralPath docs\GUIDE.md,docs\VERIFICATION.md,docs\ARCHITECTURE.md -Destination $guides
+    Copy-Item -LiteralPath docs\images -Destination $guides -Recurse
+    Compress-Archive -Path (Join-Path $bundle "*") -DestinationPath $portable -Force
     $sums = foreach ($file in @("dist\DynamicIslandPython.exe","dist\DynamicIslandPython-$version-windows-x64-setup.exe",$portable)) {
         $sha = [Security.Cryptography.SHA256]::Create()
         $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $file).Path)

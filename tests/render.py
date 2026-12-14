@@ -31,7 +31,7 @@ def run(clock: MagicMock) -> None:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["QT_QPA_FONTDIR"] = r"C:\Windows\Fonts"
     app = QApplication([])
-    out = Path("docs/images")
+    out = Path("build/previews")
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         u = Island(Path(tmp), False)

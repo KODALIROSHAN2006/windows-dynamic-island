@@ -1,19 +1,12 @@
-# Changelog
+# 1.2.0
 
-## 1.1.0
+Rebuild of the 1.1.0 Python edition in an independent repository.
 
-- Serialized Windows Core Audio commands and added speaker controls for mute and unmute. External level and mute changes refresh the island.
-- Rebuilt the menu around a solid black surface, aligned navigation rows, and a shared stopwatch drawing for countdowns and alarms.
-- Simplified the menu and appearance controls, reduced dependencies and fixed the Windows automatic location permission call.
-- Kept existing preferences, shelf contents and manual locations compatible.
+- New dark Qt interface, Lucide controls, quick actions, two-column clock and a four-row Settings panel.
+- System volume and supported-panel brightness from separate wheel zones. Player volume stays session-specific.
+- Absolute-time countdown, progress ring, animated finish and a looping Windows alarm.
+- Ten-item local shelf with clipboard privacy filters, screenshot catch-up, drop ingestion and recovery.
+- Parallel synchronized lyric search, playback clock correction, headset notifications, disconnect pause and battery alerts.
+- Retired the rim, accent and hover choices, manual source selection, cursor effects, separate lyric screen and shelf file picker.
 
-## 1.0.0 · 2026-12-12
-
-First independent Python edition of the Windows overlay, based on the behavior of DynamicIsland 1.28.0.
-
-- Implements the original views in PySide6, including media, lyrics, timers, weather, the file shelf, QR scanning and device notices.
-- Provides English menus, prompts and location suggestions. Selected city names survive restart, and an older network response cannot replace a newer search.
-- Uses native Windows media sessions, Core Audio, WASAPI loopback and per-monitor DPI awareness.
-- Adds standalone, per-user installer and portable distributions with SHA-256 checksums.
-
-See [PARITY.md](PARITY.md) for test evidence, hardware-dependent checks and differences in rendering from the original. No historical Python releases are claimed.
+Install the x64 setup executable or extract the portable ZIP. Quit earlier versions and back up the shared profile before switching. The legacy shelf is not migrated. See PARITY.md for verification limits.

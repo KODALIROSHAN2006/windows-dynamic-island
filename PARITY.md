@@ -1,40 +1,33 @@
-# Reference checklist
+# Verification and parity · 1.2.0
 
-Reference build 1.28.0. Both supplied source archives have 122 entries and matching file contents. The current Python edition has 23 states. The original executable is a separate 93,510,266-byte Windows binary. The Python application has its own settings and installation identity.
+Reference: read-only export of v1.1.0 at 9b30b8b. See [the inventory](AUDIT.md). The following groups cover the 23 named overlay views plus the preview variations. An offline preview exercises rendering without sending hardware commands.
 
-| Reference states | Interactions to verify |
-| --- | --- |
-| Idle, IdleBig | Top-center clock, English date, volume, weather and device levels. Click, pull, flick, leave, collapse, middle-click hide. |
-| Media, Toast, MediaBig | Windows media sessions, track change, artwork and palette, skip/play/pause, open source, seek and previews, per-app volume, Ctrl-wheel switching, real output spectrum. |
-| Lyrics | Six catalogues, last source stays enabled, compact transitions, three synchronized lines, fill and letter displacement, click-through cursor column or line. |
-| TimerSet, Timer, TimerBig | 1–99 minutes, pause, resume, stop, progress ring, urgent final ten seconds, audible alarm, secondary bubble. |
-| Shelf | Windows file picker and inbound drops, thumbnails, outbound copy, open/remove, remembered paths and count bubble. |
-| Weather, Place | Windows location permission, manual city picker, Celsius/feels-like/wind/five hours, 15-minute refresh and retry. English names during entry and after restart. |
-| Qr, Notice | All screens or region capture, cancel, decode, clipboard, open HTTP(S) link. Other notices include audio output, Wi-Fi/Ethernet, VPN. |
-| Volume, Charge, Headset, Focus | Master volume/mute HUD, power changes, headset charge and low thresholds, Do Not Disturb. |
-| Menu, Settings, Look | Right-click navigation, startup, fullscreen, settings persistence, scale, gap, rim, accent, equalizer, seek/lyrics/hover styles and player backdrops. |
-| Update, Loading | Release discovery, notes, progress, digest, replace/restart. A Python build requires its own release channel. |
+| 1.1.0 surface or service | 1.2.0 behavior | Evidence and limits |
+|---|---|---|
+| Idle, IdleBig | Twelve-hour clock, small AM/PM, date and right-side weather, power and audio status. No shelf badge. | Qt render sweep. Physical mixed-DPI displays pending. |
+| Media, MediaBig, Toast | WinRT player, art, previous/next, toggle, session cycle, seek, source launch, app volume, WASAPI bands, 30-second paused grace and a timer shortcut. Track changes use a two-second alert. | Offline sample and clock tests. No active media session during device probing. Source-specific controls, spectrum and app volume require live testing. |
+| Lyrics | Transition picker in Settings. Automatic six-source search, duration within three seconds when known, normalized artist/title matching, LRC offsets and a local monotonic clock. Cursor and manual source options retired. | Barrier test starts all six providers. Fixture tests cover mismatch and caching. Live provider availability and real audio alignment unverified. |
+| TimerSet, Timer, TimerBig, finish notice | 1–99 minutes, presets, pause, reset, animated ring and alarm. New Finished page, manual DND and 60-second dismissal. | Real-time run below. Synthetic expiry, click, keys and ten cleanup cycles tested. Actual suspend and audible output pending. |
+| Menu, Settings, Look | Six main rows, four settings rows and five appearance options. Transition and option pickers, new Quick panel, new gesture mappings. | Qt clicks, key navigation, press and wheel tests. Automatic fullscreen behavior, manual source switches, rim, color and hover options retired per brief. Existing startup registration is untouched. |
+| Weather, Place | English local city index, live geocoding from three characters, Windows location, five-hour forecast and condition SVGs. | M, Mo, Mos, Moscow persistence and late-response tests. Live Mos → Moscow geocoding and forecast retrieval passed. Windows location permissions remain untested. |
+| Shelf | Drop, clipboard, screenshot watcher, copy, drag, open, remove, Clear all, thumbnails, ten-item cache. Removed file picker and path list. | Qt drag-enter/drop, copied bytes, concurrent cap, hash dedupe, eviction, corrupt backup, failed rename, orphan cleanup, catch-up and exclusion flags. Real Explorer, snips, protected clipboard and suspend pending. |
+| Qr, Notice | Hide during capture, all screens or selected area, ZXing color and grayscale retry, clipboard copy and optional link. | Generated QR and blank-image decoding tested. Desktop capture pending. |
+| Volume, Brightness, Audio | System endpoint on wheel and Quick, player session on player slider. WMI on supported panels. | Real read-only volume and brightness probes. Mocked clamp and mute. WMI input parameters validated without changing hardware. |
+| Headset, Disconnected | Present-device match against output even without charge, live battery row, original procedural device motion and disconnect pause/Resume. | Active device matched on Windows. Injected connect, charge update, two misses, pause and DND verified. No physical reconnect or pixel comparison with the tag. |
+| Charge, Focus, Network, privacy dots | Network and VPN, thresholds, plug events, once-per-session full battery, manual DND and microphone/camera-use indicators. | Battery sequence tested with fixtures. Native connectivity read. Real state transitions pending. |
+| Update, Loading | In-panel status and progress, inherited feed, packaged upgrade validation and restart. | Version and digest metadata tests. Actual download, replacement and restart pending. |
 
-Windows integration also includes DPI-aware geometry, single instance, non-activating desktop overlay, clipboard, file association launches and shell thumbnails. See the verification results below for implementation coverage.
+## Measurement notes
 
+- The 15-second source run sampled 99.92% at start, 49.96% at 7.5 seconds and zero at expiry. The finish handler completed 33 ms after the deadline. Colors at 10, 5 and 1 seconds were #FBBF24, #FD8C2B and #FF6431. The ring test samples 360 points on the rendered SVG. The shake function reached +6 and −6 logical pixels and repeated at 1.5 seconds. A 742,784-byte in-memory Windows alarm was loaded and its playback buffer was active. Space dismissed it in 67 ms. This does not establish speaker output or fade audibility.
+- The synthetic three-minute lyric test sampled every 16 ms, injecting ±80 ms jitter every 352 ms. Peak clock error was 79.25 ms and final error was −39.50 ms. Including the 150 ms fallback gives a conservative 229.25 ms bound in the simulation. Live output latency is unknown.
+- The render harness exercised 28 registered states at ten sizes and two Qt image scales. All 560 renders had in-bounds hit targets. The separate picker is exercised by navigation tests. This is not an exhaustive text or physical DPI guarantee.
+- The new surface, resizing, hover motion, backdrop and player effects are independently drawn. Original elastic pull and split secondary bubble contours are not pixel-reproduced. The rebuilt pairing motion follows the tag's formula. There are no later C# sprite assets in this reference.
 
-## Verification scope for 1.1.0
+## Windows acceptance still needed
 
-Run the native Windows test suite with the Windows Qt platform selected. It covers rendering each state, menu navigation, shelf persistence, countdown behavior, city search ordering, restart, and lyric preferences. The packaged tests exercise the real input handlers, QR capture, settings writes, default audio endpoint, and visible restart with disposable profiles.
-
-The source uses Qt logical coordinates and the selected island scale. Panels limit their height to the available desktop area and accept wheel scrolling when needed. The native verification environment uses one display at 125% scaling. Additional scale factors can be tested with QT_SCALE_FACTOR.
-
-## Desktop checks
-
-- Play media in two apps and check Ctrl+wheel switching, seeking, session volume, artwork, lyrics and cursor behavior.
-- Move between monitors of different scale factors and scan a QR code on each display.
-- Check a physical Bluetooth battery threshold, power and network changes, and startup across Windows sign-in.
-- Try location permission granted and denied. A saved manual city works independently of Windows location access.
-
-The original WPF application uses different typography, device renders and composition effects. This edition uses Windows fonts and Qt painting. Lyrics availability depends on the selected services.
-
-## Release checks
-
-All 24 Windows tests passed at each of four effective Qt scales (100%, 125%, 150% and 200%) on a single physical display. The packaged wheel and speaker test verified the Windows endpoint level, mute, unmute and response to an external mute change. The installed application passed its smoke test and the per-user test installation was removed successfully.
-
-Separate checks covered a live Moscow search and restart, screen and region QR decoding, spectrum capture, packaged menu navigation, accent selection, checksum rejection and replacement with restart using a disposable update target.
+1. Back up the existing profile. Run the installer and portable build separately, verify startup and quit, and check mixed 100/150% monitors on light and dark backgrounds.
+2. With playback active, seek, pause, change sessions and compare lyrics with sound. Reconnect Bluetooth with DND off and on, then check disconnect pause and Resume.
+3. Test volume, mute and WMI changes against Windows. Scan a QR on each screen. Check weather, location access and connectivity alerts.
+4. Use Explorer drag both ways, Win+Shift+S, PrintScreen, copied files and images, and a privacy-marked dummy clipboard value. Restart, suspend and resume. Check shelf count and the timer sound.
+5. Test updates only with a trusted newer artifact. Review the release draft and bundled notices before distribution.

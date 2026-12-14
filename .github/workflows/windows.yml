@@ -1,56 +1,40 @@
 name: Windows x64
 on:
-  pull_request:
   push:
-    branches: [main]
-    tags: ['v*']
-  workflow_dispatch:
-
+    branches: ["**"]
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
-
 jobs:
-  build:
-    runs-on: windows-2022
+  verify:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
           architecture: x64
-      - name: Install constrained dependencies
+      - name: Install
         run: |
           python -m venv .venv
-          .\.venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints-win64.txt
+          .\.venv\Scripts\python.exe -m pip install -c constraints-win64.txt -r requirements.txt -r requirements-dev.txt
+      - name: Lint
+        run: .\.venv\Scripts\ruff.exe check .
+      - name: Type check
+        run: .\.venv\Scripts\python.exe -m mypy island main.py timer_dev.py tests
       - name: Test
         run: .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-      - name: Build distributions
-        run: .\package.ps1 -Compiler "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-      - name: Smoke-test packaged app
+      - name: Render the size matrix
         run: |
-          $result = Start-Process .\dist\DynamicIslandPython.exe -ArgumentList '--smoke-test' -PassThru -Wait
-          exit $result.ExitCode
+          New-Item build -ItemType Directory -Force
+          .\.venv\Scripts\python.exe -m tests.render
+      - name: Build the Windows app and installer
+        run: .\package.ps1 -Compiler "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+      - name: Exercise bundled views
+        run: .\.venv\Scripts\python.exe -c "import subprocess; subprocess.run([r'dist\DynamicIslandPython.exe','--smoke-test'],check=True,timeout=120)"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: dist/
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: windows-2022
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-x64
-          path: dist
-      - name: Stage release for review
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = $env:GITHUB_REF_NAME
-          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a semantic version tag' }
-          if (!(Test-Path "dist/DynamicIslandPython-$($tag.Substring(1))-windows-x64-setup.exe")) { throw 'Tag and application version differ' }
-          $assets = (Get-ChildItem dist -File).FullName
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes
+          path: dist/*
+          if-no-files-found: error

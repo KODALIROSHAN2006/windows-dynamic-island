@@ -1,0 +1,186 @@
+{
+  ".github/workflows/windows.yml": {
+    "bytes": 1898,
+    "sha256": "0ba7417e8ea22579183fd4aac7633db8be8a943a4457bf1cfb2e04b745694491"
+  },
+  ".gitignore": {
+    "bytes": 76,
+    "sha256": "0877ae3bdd673e41ab554147d39851123d007630254806d63574341c18cc5855"
+  },
+  "build.py": {
+    "bytes": 528,
+    "sha256": "0986fe5f8bcd6ffe36e544574e99ba79d970866680590ed653227589d89a2f8d"
+  },
+  "CHANGELOG.md": {
+    "bytes": 1290,
+    "sha256": "8aae3cf318385c433d2ca4ecefb34c519e45d5c45c7154587f7d0c42347d35ca"
+  },
+  "constraints-win64.txt": {
+    "bytes": 731,
+    "sha256": "b5c1021ed80992ced593a64f0147f0ef2388298e873e5fed6a1a4bec05ed3881"
+  },
+  "CONTRIBUTING.md": {
+    "bytes": 881,
+    "sha256": "afe754a97a933d1c5a779b228542135f69733479e493ec22362e991664433e73"
+  },
+  "COPYING-GPL-3.0.txt": {
+    "bytes": 35821,
+    "sha256": "81cbae84a29ce7e770bf2bc7b178e50bda0ce8de6067aba661b0bc7b05b562f8"
+  },
+  "CREDITS.md": {
+    "bytes": 2357,
+    "sha256": "0fa68210c5665aab147157d21689d7631b39d16a8b4c936c5de161befc2e9969"
+  },
+  "docs/images/expand-collapse.gif": {
+    "bytes": 128751,
+    "sha256": "041c57088ad26fbce430a1b0e57fa31e6b16c1efb7fe13cec0fb7616b6f78fd6"
+  },
+  "docs/images/installer.png": {
+    "bytes": 21727,
+    "sha256": "f9453c49982c85849f9bfa72ada3b346cda5614a46aa5131666f8c971f757fe1"
+  },
+  "docs/images/look.png": {
+    "bytes": 31538,
+    "sha256": "e83c28ad5b09a9312c96b56be7c8e3250abba272f347e92bc21ab8610a32da11"
+  },
+  "docs/images/menu.png": {
+    "bytes": 19417,
+    "sha256": "46c73449cf5e0bdec4fd6786eb3996692bdede025849de8ce84462e7eaa26dc2"
+  },
+  "docs/images/settings.png": {
+    "bytes": 29251,
+    "sha256": "6a8ebf6621ecacdb9d0cc0c86c39d30a4f2ea26a9b1d838b81c685ef1faac53b"
+  },
+  "docs/images/timer.png": {
+    "bytes": 3921,
+    "sha256": "f55704603ea7f8ed8120bf7d7f7d196312f1bd3974f8ad20de4019d55704287f"
+  },
+  "docs/images/wordmark.svg": {
+    "bytes": 714,
+    "sha256": "6a3f8e419c350b3cab1cc0d9a3c2ca9a11b5a3f9e8d4393f4029feb91eb89e6c"
+  },
+  "DynamicIslandPython.spec": {
+    "bytes": 2111,
+    "sha256": "0d3bb6e379fb2bfca011f496d642c25369c1d7bdd7b18202ee3b614065c90258"
+  },
+  "installer.iss": {
+    "bytes": 951,
+    "sha256": "41fadbd22a0d821ffc2ed6e5c54edb8fa33ed9996d6f2d512bc620271547a63f"
+  },
+  "island/__init__.py": {
+    "bytes": 97,
+    "sha256": "34922c4f67b8fcacff5f2eced2292c9b77071b767fc41c1f955b1a1c6c162f5e"
+  },
+  "island/demo.py": {
+    "bytes": 2213,
+    "sha256": "c740a71a0311ea5b5a4f6b7f36ea515aea84bc1f3934fc4b0cb5378a011c8d38"
+  },
+  "island/lyrics.py": {
+    "bytes": 6570,
+    "sha256": "d59c8abba04c62056a0bab081230d7ce4f44cd163fecbcf15ff0bf8992027cc2"
+  },
+  "island/model.py": {
+    "bytes": 3797,
+    "sha256": "5d64d56ee1c52e2c61dce2a8a3e4d921d319e614786931e9507afaec78e02055"
+  },
+  "island/motion.py": {
+    "bytes": 6216,
+    "sha256": "c5755d8ff973616b118fe537caaebc4f713d3abad4b0223fae274fb216b7d03f"
+  },
+  "island/overlay.py": {
+    "bytes": 51359,
+    "sha256": "501a185b7a92bcfac68635947af9ac0bc770845fe71412a9cbe89f8a7e1d6c06"
+  },
+  "island/paint.py": {
+    "bytes": 12727,
+    "sha256": "a1b0c1b2dab63ac7263a678d2fbbd09603e35b562ee0b27fa73ce6863d00276d"
+  },
+  "island/qr.py": {
+    "bytes": 3490,
+    "sha256": "89d025fd8ece271b8ff0fdf55bb29f67e2bf2592d28090a8897aa7d94fa71177"
+  },
+  "island/releases.py": {
+    "bytes": 4093,
+    "sha256": "29abc3458ae436207a5e5295f4d98841cdb1cc9cb33cb74d1a25eaa96cf20d54"
+  },
+  "island/views.py": {
+    "bytes": 21651,
+    "sha256": "0ff2138b87559853aa5ceca0e1f2e9310395aa2a33133c498179635d93f2bfc3"
+  },
+  "island/weather.py": {
+    "bytes": 5365,
+    "sha256": "049f08c7122b1cad2b43751219b6a50e6429f1c878acce9938cf4df20352cb89"
+  },
+  "island/windows.py": {
+    "bytes": 14609,
+    "sha256": "efd4da6e708209bbc49547874cade9a18914768dcf87ea2a3cb4ebf678cfb22f"
+  },
+  "island/workers.py": {
+    "bytes": 1395,
+    "sha256": "67b45c13cc7d863229e7a4dda77ca9b74400e3480e45626786c658330fc19b38"
+  },
+  "LICENSE": {
+    "bytes": 1112,
+    "sha256": "d00b0172b751aa5efa0bdf6763369f4442e28b05f4992ba558cb1ca0017ed048"
+  },
+  "main.py": {
+    "bytes": 4895,
+    "sha256": "0a335d548fd6b360d73c742a9afe134fce17827206fd4709c7dd320c17f2e409"
+  },
+  "package.ps1": {
+    "bytes": 1092,
+    "sha256": "4715c87effc7a909d2059686b5b6f165ccd9f5bfd85d8b4cc95049d2db4eb861"
+  },
+  "PARITY.md": {
+    "bytes": 4143,
+    "sha256": "f68a146c50ec535e9a79bee7990997d6fb0a8edbf580f8976c784fa581c0ebbf"
+  },
+  "player-preview.png": {
+    "bytes": 50385,
+    "sha256": "04314266ac59e0e97e652bfba3be74e5b66b56f101b2a1df3bc48968db9c692f"
+  },
+  "README.md": {
+    "bytes": 9953,
+    "sha256": "41277393dfe5243447299b26945a0a9d295e7a2f8971e3cac1695400a936cefe"
+  },
+  "requirements.txt": {
+    "bytes": 462,
+    "sha256": "26354cd870053796e849f056c152c7172566695fc8bc092f29adcb5c30340e2c"
+  },
+  "tests/test_media_source.py": {
+    "bytes": 1277,
+    "sha256": "2357bc96240e2d91e193746d08b1d4747bd215535bd8fd70845715d6d902589f"
+  },
+  "tests/test_port.py": {
+    "bytes": 16454,
+    "sha256": "8b860cfca98303334b5a678627f7e2c80d05feed323686529328d9922f4b48ef"
+  },
+  "tests/verify_executable.py": {
+    "bytes": 3054,
+    "sha256": "5fd99602ac3a361954e20607a32a2e773eb27e410b4811abb5ee6480cc5d488b"
+  },
+  "tests/verify_location.py": {
+    "bytes": 2891,
+    "sha256": "83d5508c881c9b18bf18e9c4207ea61269cf0e25026d7dba9366607e3d4b4c26"
+  },
+  "tests/verify_packaged_pages.py": {
+    "bytes": 5511,
+    "sha256": "1626007196c267c4778117707cb2a58db57a23e622fee6ef31763be432f76e6a"
+  },
+  "tests/verify_screen_qr.py": {
+    "bytes": 3944,
+    "sha256": "db1be5b213853c6ba6f3b3fd75e6a027bdacae138a9bae35bcfabd5e645d1bd2"
+  },
+  "tests/verify_spectrum.py": {
+    "bytes": 1375,
+    "sha256": "0149074f2f1222503e597e3eb2e95e5adf82a1ca7c6713fba571f721545c0b1c"
+  },
+  "tests/verify_update.py": {
+    "bytes": 4402,
+    "sha256": "80e1b47afaff5d2584399527d1ada7fc058a46c9436c2137032cef1a61ac8100"
+  },
+  "tests/verify_volume.py": {
+    "bytes": 3259,
+    "sha256": "066e7e713987c8eab4992cd1b4183150686572becae0e665c5e5a83e262e3926"
+  }
+}

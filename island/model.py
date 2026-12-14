@@ -1,13 +1,9 @@
-"""State that can be exercised without Windows or a display."""
-
 from __future__ import annotations
 
 import json
-import math
 import os
-import tempfile
 import time
-from dataclasses import dataclass, asdict, field, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 
@@ -20,116 +16,119 @@ class Place:
     id: int = 0
 
 
-@dataclass
-class Preferences:
-    place: Place | None = None
-    shelf: list[str] = field(default_factory=list)
+@dataclass(frozen=True)
+class Policy:
     weather: bool = True
     network: bool = True
-    fullscreen: bool = True
-    rim: bool = True
     app_volume: bool = True
     lyrics: bool = True
     effects: bool = True
-    parting: bool = True
-    cursor: str = "Off"
-    sources: list[str] = field(
-        default_factory=lambda: ["LRCLIB", "Deezer", "NetEase", "QQ Music", "Kugou"]
-    )
+    fullscreen: bool = False
+    auto_hide: bool = False
+    pointer_effects: bool = False
+
+
+FIXED = Policy()
+
+
+def atomic(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(tmp, path)
+
+
+@dataclass
+class Settings:
     scale: int = 100
     gap: int = 8
     bars: str = "Bars"
     seek: str = "Lyrics"
     seek_hover: str = "Magnifier"
-    background: str = "Glow"
     transition: str = "Wave"
-    hover: str = "Disc"
-    accent: str = "Artwork"
+    background: str = "Glow"
+    dnd: bool = False
+    place: Place | None = None
 
     @classmethod
-    def load(cls, path: Path):
+    def load(cls, path: Path) -> Settings:
+        cfg = cls()
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            result = cls()
-            for item in fields(result):
-                value = data.get(item.name)
-                if item.name == "place" and isinstance(value, dict):
-                    result.place = Place(**value)
-                elif type(value) is type(getattr(result, item.name)):
-                    setattr(result, item.name, value)
-            result.gap = min(24, max(0, result.gap))
-            result.scale = min(130, max(85, result.scale))
-            result.shelf = [
-                p for p in result.shelf if isinstance(p, str) and Path(p).exists()
-            ]
-            return result
-        except (OSError, ValueError, TypeError, AttributeError):
-            return cls()
+            data = json.loads(path.read_bytes())
+            for f in fields(cls):
+                value = data.get(f.name)
+                if f.name == "place" and isinstance(value, dict):
+                    cfg.place = Place(**value)
+                elif type(value) is type(getattr(cfg, f.name)):
+                    setattr(cfg, f.name, value)
+        except (OSError, TypeError, ValueError, AttributeError):
+            pass
+        cfg.scale = max(85, min(130, cfg.scale))
+        cfg.gap = max(0, min(24, cfg.gap))
+        return cfg
 
-    def save(self, path: Path):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            dir=path.parent, delete=False, mode="w", encoding="utf-8"
-        ) as f:
-            temp = Path(f.name)
-            json.dump(asdict(self), f, ensure_ascii=False, indent=2)
-        try:
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
-
-
-class Countdown:
-    def __init__(self, clock=time.monotonic):
-        self.clock = clock
-        self.stop()
-
-    def start(self, seconds):
-        self.total = seconds
-        self.deadline = self.clock() + seconds
-        self.held = 0
-
-    @property
-    def remaining(self):
-        return (
-            max(0, math.ceil(self.deadline - self.clock()))
-            if self.deadline is not None
-            else math.ceil(self.held)
+    def save(self, path: Path) -> None:
+        atomic(
+            path, json.dumps(dict(asdict(self), version=2), ensure_ascii=False).encode()
         )
 
-    def toggle(self):
-        if not self.total:
-            return
-        if self.deadline is None:
-            self.deadline = self.clock() + self.held
+
+@dataclass
+class Timer:
+    total: float = 0.0
+    end: float | None = None
+    held: float = 0.0
+
+    def start(self, seconds: float) -> None:
+        self.held = self.total = seconds
+        self.end = time.time() + seconds
+
+    def left(self) -> float:
+        return self.held if self.end is None else max(0.0, self.end - time.time())
+
+    def toggle(self) -> None:
+        if self.end is None:
+            self.end = time.time() + self.held
         else:
-            self.held = max(0, self.deadline - self.clock())
-            self.deadline = None
+            self.held = self.left()
+            self.end = None
 
-    def stop(self):
-        self.total = self.held = 0
-        self.deadline = None
-
-
-class SearchState:
-    """Revisions also invalidate requests on selection, clearing and navigation."""
-
-    def __init__(self):
-        self.revision = 0
-        self.results = []
-
-    def begin(self):
-        self.revision += 1
-        self.results = []
-        return self.revision
-
-    def accept(self, revision, results):
-        if revision != self.revision:
-            return False
-        self.results = results
-        return True
+    def stop(self) -> None:
+        self.end = None
+        self.held = self.total = 0.0
 
 
-def duration(seconds):
-    mins, sec = divmod(max(0, int(seconds)), 60)
-    return f"{mins}:{sec:02}"
+@dataclass
+class Position:
+    anchor: float = 0.0
+    stamp: float = 0.0
+    rate: float = 0.0
+    key: str = ""
+    correction: float = 0.0
+
+    def read(self, now: float) -> float:
+        dt = max(0.0, now - self.stamp)
+        return max(
+            0.0, self.anchor + dt * self.rate + self.correction * min(1.0, dt / 0.4)
+        )
+
+    def report(
+        self, key: str, stamp: float, value: float, rate: float, force: bool = False
+    ) -> None:
+        if stamp < self.stamp:
+            return
+        predicted = self.read(stamp)
+        delta = value - predicted
+        snap = (
+            force
+            or self.key != key
+            or self.rate != rate
+            or not rate
+            or abs(delta) > 0.15
+        )
+        self.anchor = value if snap else predicted
+        self.correction = 0.0 if snap else delta
+        self.stamp, self.rate, self.key = stamp, rate, key

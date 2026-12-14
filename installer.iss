@@ -11,11 +11,13 @@ ArchitecturesAllowed=x64compatible
 OutputDir=dist
 OutputBaseFilename=DynamicIslandPython-{#AppVersion}-windows-x64-setup
 UninstallDisplayIcon={app}\DynamicIslandPython.exe
+SetupIconFile=assets\island.ico
 WizardStyle=modern
 Compression=lzma2
 DisableProgramGroupPage=yes
 
 [Files]
+Source: "LUCIDE-LICENSE.txt"; DestDir: "{app}"
 Source: "dist\DynamicIslandPython.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "CREDITS.md"; DestDir: "{app}"
 Source: "LICENSE"; DestDir: "{app}"

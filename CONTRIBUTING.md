@@ -1,9 +1,7 @@
 # Contributing
 
-Start with the Windows setup instructions in [README.md](README.md). Use Python 3.13 x64 and the pinned constraints. Keep changes focused and preserve saved preference keys.
+Use the Python 3.13 x64 setup and checks in README.md. Keep changes focused, typed and offline-testable. Add a regression test for fixes. Keep interface copy in island/strings.py and colors in island/theme.py.
 
-For a behavioral change, identify the affected view in [PARITY.md](PARITY.md), describe how to reproduce the issue, and include a test or a short manual verification procedure. For a visual change, attach a screenshot using the offline demo or a disposable profile.
+Run `python -m tests.render` after creating a build folder to regenerate real Qt previews. Inspect the results at the smallest and largest scales. Run `python -m tests.countdown` for a real 15-second alarm. Use sample data and remove private information before sharing captures.
 
-Use synthetic media and file names in screenshots. Keep credentials, location history, clipboard contents, user preferences and third-party artwork out of commits.
-
-Run the test suite before opening a pull request. Changes to Windows integrations should also run the corresponding native verification script in `tests/`. State the Windows version, display scaling and any hardware or service that was unavailable.
+Document new dependencies, their licenses and changes to stored data. Do not bundle upstream binaries, fonts or artwork. Version tags build a draft for manual review.

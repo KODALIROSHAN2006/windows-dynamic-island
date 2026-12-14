@@ -4,23 +4,24 @@ import asyncio
 import json
 import unicodedata
 from functools import lru_cache
+from typing import Any, cast
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from .model import Place
 
 
-def fetch(url, params=None):
+def fetch(url: str, params: dict[str, Any] | None = None) -> Any:
     if params:
         url += "?" + urlencode(params)
     req = Request(
-        url, headers={"User-Agent": "DynamicIslandPython/1.1", "Accept-Language": "en"}
+        url, headers={"User-Agent": "DynamicIslandPython/1.2", "Accept-Language": "en"}
     )
     with urlopen(req, timeout=8) as response:
         return json.load(response)
 
 
-def folded(value):
+def folded(value: str) -> str:
     return "".join(
         c
         for c in unicodedata.normalize("NFKD", value.casefold())
@@ -28,7 +29,7 @@ def folded(value):
     )
 
 
-def latin(value):
+def latin(value: str) -> bool:
     return bool(value) and all(
         "LATIN" in unicodedata.name(c, "") for c in value if c.isalpha()
     )
@@ -58,9 +59,9 @@ EXONYMS = {
 }
 
 
-def display_name(row):
+def display_name(row: dict[str, Any]) -> str:
     ident = row.get("id", row.get("geonameid", 0))
-    name = row.get("name", "")
+    name = str(row.get("name", ""))
     if row.get("name_en") or EXONYMS.get(ident):
         return row.get("name_en") or EXONYMS[ident]
     if latin(name):
@@ -71,18 +72,18 @@ def display_name(row):
         *row.get("alternatenames", []),
     ]:
         if value and latin(value):
-            return value
+            return str(value)
     return name
 
 
 @lru_cache(maxsize=1)
-def city_index():
+def city_index() -> dict[str, list[tuple[str, Place]]]:
     from geonamescache import GeonamesCache
 
     cache = GeonamesCache(min_city_population=15000)
     countries = cache.get_countries()
     cities = sorted(cache.get_cities().values(), key=lambda c: -c["population"])
-    index = {}
+    index: dict[str, list[tuple[str, Place]]] = {}
     for row in cities:
         name = display_name(row)
         p = Place(
@@ -98,7 +99,7 @@ def city_index():
     return index
 
 
-def local_places(query):
+def local_places(query: str) -> list[Place]:
     key = folded(query.strip())
     matches = []
     for alias, place in city_index().get(key[:1], ()):
@@ -109,7 +110,7 @@ def local_places(query):
     return matches
 
 
-def live_places(query):
+def live_places(query: str) -> list[Place]:
     rows = fetch(
         "https://geocoding-api.open-meteo.com/v1/search",
         {"name": query.strip(), "count": 15, "format": "json", "language": "en"},
@@ -128,10 +129,10 @@ def live_places(query):
     return result
 
 
-def merge_places(local, live):
+def merge_places(local: list[Place], live: list[Place]) -> list[Place]:
     from dataclasses import replace
 
-    found = {}
+    found: dict[object, Place] = {}
     for place in [*local, *live]:
         key = place.id or (place.name, place.latitude, place.longitude)
         earlier = found.get(key)
@@ -141,8 +142,8 @@ def merge_places(local, live):
     return list(found.values())[:5]
 
 
-async def windows_position():
-    from winrt.windows.devices.geolocation import Geolocator, GeolocationAccessStatus
+async def windows_position() -> tuple[float, float]:
+    from winrt.windows.devices.geolocation import GeolocationAccessStatus, Geolocator
 
     locator = Geolocator()
     if await Geolocator.request_access_async() != GeolocationAccessStatus.ALLOWED:
@@ -153,35 +154,22 @@ async def windows_position():
     return position.latitude, position.longitude
 
 
-def forecast(place):
+def forecast(place: Place | None) -> dict[str, Any]:
     lat, lon = (
         (place.latitude, place.longitude) if place else asyncio.run(windows_position())
     )
-    return fetch(
-        "https://api.open-meteo.com/v1/forecast",
-        {
-            "latitude": round(lat, 2),
-            "longitude": round(lon, 2),
-            "timezone": "auto",
-            "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
-            "hourly": "temperature_2m,weather_code,is_day",
-            "forecast_hours": 6,
-            "wind_speed_unit": "ms",
-        },
+    return cast(
+        dict[str, Any],
+        fetch(
+            "https://api.open-meteo.com/v1/forecast",
+            {
+                "latitude": round(lat, 2),
+                "longitude": round(lon, 2),
+                "timezone": "auto",
+                "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
+                "hourly": "temperature_2m,weather_code,is_day",
+                "forecast_hours": 6,
+                "wind_speed_unit": "ms",
+            },
+        ),
     )
-
-
-def sky(code):
-    if code <= 1:
-        return "Clear"
-    if code == 2:
-        return "Cloudy"
-    if code == 3:
-        return "Overcast"
-    if code in (45, 48):
-        return "Fog"
-    if 71 <= code <= 77 or code in (85, 86):
-        return "Snow"
-    if code >= 95:
-        return "Storm"
-    return "Rain"

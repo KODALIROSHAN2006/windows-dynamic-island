@@ -1,5 +1,7 @@
 # Credits and distribution notes
 
+This rebuild uses Lucide vector paths from lucide-static 1.91.0. The full ISC and MIT notices are in [LUCIDE-LICENSE.txt](LUCIDE-LICENSE.txt). The icons are bundled locally. No Node runtime is needed.
+
 The MIT license in this directory covers the original contributions to this Python edition. Third-party software, data and assets retain their own licensing terms.
 
 The behavior and visual reference is **DynamicIsland 1.28.0** by **mihailkotovski**, distributed as a Windows WPF application. This project is an independent Python port with English localization. Credit for the original interaction design belongs to the upstream project. [Original project](https://github.com/mihailkotovski/DynamicIsland)

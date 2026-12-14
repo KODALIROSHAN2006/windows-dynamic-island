@@ -1,8 +1,8 @@
 .venv/
-__pycache__/
-*.pyc
 build/
 dist/
-.ruff_cache/
-.pytest_cache/
-
+*.py[cod]
+__pycache__/
+.*_cache/
+.env*
+*.log

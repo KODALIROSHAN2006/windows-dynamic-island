@@ -2,13 +2,15 @@
 
 import hashlib
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -18,8 +20,10 @@ from .weather import fetch
 ASSET = "DynamicIslandPython.exe"
 
 
-def latest():
-    repo = os.environ.get("ISLAND_RELEASE_REPO", "KODALIROSHAN2006/windows-dynamic-island").strip()
+def latest() -> dict[str, Any]:
+    repo = os.environ.get(
+        "ISLAND_RELEASE_REPO", "KODALIROSHAN2006/windows-dynamic-island"
+    ).strip()
     if not repo:
         return {}
     if (
@@ -46,7 +50,7 @@ def latest():
     raise ValueError("Release is missing a verified Windows executable")
 
 
-def install(info, progress):
+def install(info: dict[str, Any], progress: Callable[[int], None]) -> None:
     if (
         not getattr(sys, "frozen", False)
         or Path(sys.executable).name.lower() != ASSET.lower()
@@ -88,7 +92,7 @@ def install(info, progress):
         raise
 
 
-def finish_update(target):
+def finish_update(target: str) -> int:
     destination = Path(target).resolve()
     source = Path(sys.executable).resolve()
     if (

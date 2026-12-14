@@ -1,11 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- Aligned the source version and HTTP client identification with v1.0.
-- Fixed update checks for two-part tags and added verified Windows installer support. The published v1.0 installer remains unchanged.
-
 ## 1.0
+
+**Installer refresh** — The current download uses [source fa8c7fe](https://github.com/KODALIROSHAN2006/windows-dynamic-island/commit/fa8c7fe87b9053a86e2d075a6b2eb22cda2a536f). The original tag is unchanged. The refreshed build identifies itself as 1.0, accepts two-part release tags and verifies Windows installers before launching setup.
 
 [Windows x64 installer and SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.0)
 
@@ -15,4 +12,4 @@
 - **File Shelf** — Keep up to ten recent items, including dropped files, screenshots and clipboard data. [Review privacy and storage](docs/GUIDE.md#privacy).
 - **Desktop tools** — Check the weather, run a countdown or scan a QR code on screen.
 
-[Installation and manual updates](docs/GUIDE.md#install-and-update) · [Known limitations](docs/VERIFICATION.md)
+[Installation and updates](docs/GUIDE.md#install-and-update) · [Known limitations](docs/VERIFICATION.md)

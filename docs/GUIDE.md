@@ -18,9 +18,11 @@ Compare the result with the full SHA-256 value under **Verify the installer** on
 
 Run the verified installer, then open **Dynamic Island** from Start.
 
-**Installed v1.0** — Check [GitHub Releases](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest) manually. When a newer release appears, verify its installer, quit the island and run the installer. The original download may show a different internal version or report an update error. Downloading the same installer again will not apply the source fix.
+**Original v1.0 installation** — Download the refreshed installer above, verify its checksum, quit the island and install into the same folder. This one-time manual step is necessary because both downloads share the same release tag.
 
-**Running from source** — The main branch identifies itself as v1.0 and recognizes the current release as up to date. Source runs can check for updates. Only packaged builds containing the fix can launch a verified installer.
+**Checking for updates** — Open **Settings → Software update**. With v1.0 as the latest release, the refreshed app shows **Up to date** and **1.0**. When a newer release is available, choose **Update and restart**. The app verifies the download size and SHA-256 before opening setup. Complete the wizard and select **Launch Dynamic Island**. If the check fails, use [GitHub Releases](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest).
+
+**Running from source** — You can check for updates. Update your checkout manually to get new code.
 
 ## Personalize the island
 

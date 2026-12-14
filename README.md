@@ -6,7 +6,11 @@ Control music, follow synced lyrics and drop files for later, all from a small p
 
 **[Download the Windows x64 installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0/DynamicIslandPython-v1.0-windows-x64-setup.exe)** · [Release notes and SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.0)
 
-Python is included. [Verify the installer](docs/GUIDE.md#verify-your-download) before running it.
+Python is included.
+
+Installer SHA-256 · `9874c8d1d187f96b73f8e195fd6d6446bdab0b06194863ad81cebd82493bf61f`
+
+[Verify the installer](docs/GUIDE.md#verify-your-download) before running it.
 
 > **Privacy** — File Shelf automatically saves recent clipboard items and screenshots on your PC. [See what it stores and how to clear it](docs/GUIDE.md#privacy).
 
@@ -25,7 +29,7 @@ Click the pill to see album art, lyrics and playback controls. Drag the progress
 2. Start a song in a player that supports Windows media controls. Click the pill to expand it.
 3. Right-click for the menu. Choose **Settings → Appearance** to adjust the size, top gap, equalizer and player background.
 
-**Updating v1.0** — Use the [manual update guide](docs/GUIDE.md#install-and-update). The installer is unchanged. The updated version check and installer support are available in the main branch only.
+**Updates** — Open **Settings → Software update** to check for newer releases. If you installed the original v1.0 build, [reinstall once](docs/GUIDE.md#install-and-update) to get the corrected updater.
 
 <p align="center">
   <img src="docs/images/Menu.png" width="255" alt="Main menu with Timer, File Shelf, Weather, Screen QR Code, Settings and Quit Island">

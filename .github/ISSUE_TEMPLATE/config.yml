@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/KODALIROSHAN2006/windows-dynamic-island/security/advisories/new
+    about: Report sensitive issues privately.

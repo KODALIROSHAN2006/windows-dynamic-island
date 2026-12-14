@@ -1,0 +1,36 @@
+# How Dynamic Island works
+
+Dynamic Island runs in a single Windows process. Qt owns the overlay, input and rendering. Windows and network calls that may block run on workers.
+
+```mermaid
+flowchart LR
+    A["Windows sessions and devices"] --> B["Service workers"]
+    C["Weather and lyric providers"] --> B
+    B --> D["Result queue"]
+    D --> E["Qt event loop"]
+    E --> F["Island and panels"]
+    F -->|Controls| E
+    G["Clipboard, drops and screenshots"] --> H["Shelf worker"]
+    H -->|Qt signals| E
+    H --> I["Local cache and JSON"]
+```
+
+## Where to start reading
+
+| Concern | Source | Design choice |
+|---|---|---|
+| Window lifecycle | [main.py](../main.py), [window.py](../island/window.py) | One normal instance. Offline demo views use temporary profiles. |
+| Rendering | [screens.py](../island/screens.py), [components.py](../island/components.py) | Shared Qt painting and hit targets use logical coordinates. |
+| Windows APIs | [platform_win.py](../island/platform_win.py), [devices.py](../island/devices.py) | WinRT reads sessions. Core Audio separates endpoint volume from application volume. |
+| Event delivery | [engine.py](../island/engine.py) | The GUI drains worker callbacks. Revision checks prevent late city results from replacing newer ones. |
+| Lyrics | [lyrics.py](../island/lyrics.py), [model.py](../island/model.py) | Six providers race for a synced result. The playback clock corrects drift between reports. |
+| File Shelf | [shelf.py](../island/shelf.py) | One queue serializes imports. Cached copies survive source deletion. JSON updates use atomic replacement and a backup. |
+| Packaging | [PyInstaller spec](../DynamicIslandPython.spec), [package.ps1](../package.ps1) | A single executable is shared by the installer, portable ZIP and updater. |
+
+## Trade-offs
+
+The player uses the metadata and transport controls that the active Windows session exposes. A browser tab can supply less information than a native player. Bluetooth timing uses a fixed 150 ms estimate. The [measurement notes](VERIFICATION.md#measurement-notes) distinguish simulated clock error from hardware latency.
+
+The shelf trades disk use for a reliable copy of each item. A ten-item cap limits history, while the per-file limit is 50 MiB. Text is capped at 20,000 characters. Read the [privacy guide](GUIDE.md#privacy) before using it with sensitive content.
+
+[Reference audit](https://github.com/KODALIROSHAN2006/windows-dynamic-island/blob/main/docs/AUDIT.md) · [Contributing](../CONTRIBUTING.md)

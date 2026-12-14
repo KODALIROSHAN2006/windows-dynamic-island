@@ -1,13 +1,15 @@
-# 1.2.1
+# Changelog
+
+## 1.2.1
 
 - Restored the original 81-frame earbud connection animation with its turn, drop, sway, battery fill and low-charge shake. Reduced motion shows a still frame.
-- Updated the README preview and Vijayawada night demo. Bluetooth detection, battery tracking and DND remain unchanged.
+- Updated the README preview and Vijayawada demo. Bluetooth detection, battery tracking and DND remain unchanged.
 
-## Install
+### Install
 
 Use the x64 installer or extract the portable ZIP and run DynamicIslandPython.exe. Quit the old instance before upgrading. The shelf automatically stores recent clipboard items and screenshots locally.
 
-# 1.2.0
+## 1.2.0
 
 Rebuild of the 1.1.0 Python edition in an independent repository.
 
@@ -18,4 +20,4 @@ Rebuild of the 1.1.0 Python edition in an independent repository.
 - Parallel synchronized lyric search, playback clock correction, headset notifications, disconnect pause and battery alerts.
 - Retired the rim, accent and hover choices, manual source selection, cursor effects, separate lyric screen and shelf file picker.
 
-Install the x64 setup executable or extract the portable ZIP. Quit earlier versions and back up the shared profile before switching. The legacy shelf is not migrated. See PARITY.md for verification limits.
+Install the x64 setup executable or extract the portable ZIP. Quit earlier versions and back up the shared profile before switching. The legacy shelf is not migrated. See [the verification report](docs/VERIFICATION.md) for verification limits.

@@ -1,5 +1,7 @@
 # Dynamic Island for Windows · baseline audit
 
+This historical inventory describes the original rebuild. See [current verification](VERIFICATION.md) for subsequent changes.
+
 The only reference is the read-only export of v1.1.0 (9b30b8b). Paths below refer to that tree. The brief defines the new behavior. No later branch or C# archive is a reference for this rebuild.
 
 ## Identity and tooling

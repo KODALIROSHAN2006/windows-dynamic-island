@@ -1,6 +1,6 @@
 # Verification and parity · 1.2.1
 
-Reference: read-only export of v1.1.0 at 9b30b8b. See [the inventory](AUDIT.md). The following groups cover the 23 named overlay views plus the preview variations. An offline preview exercises rendering without sending hardware commands.
+Reference: read-only export of v1.1.0 at 9b30b8b. See [the inventory](https://github.com/KODALIROSHAN2006/windows-dynamic-island/blob/main/docs/AUDIT.md). The following groups cover the 23 named overlay views plus the preview variations. An offline preview exercises rendering without sending hardware commands.
 
 | 1.1.0 surface or service | 1.2.1 behavior | Evidence and limits |
 |---|---|---|

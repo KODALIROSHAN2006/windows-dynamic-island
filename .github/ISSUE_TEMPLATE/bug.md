@@ -1,10 +1,22 @@
 ---
 name: Bug report
-about: Describe a reproducible Windows issue
+about: Report a reproducible problem with Dynamic Island
 ---
+
 ### What happened?
 
-### Steps and expected result
+### Steps to reproduce
+
+1.
+2.
+3.
+
+### Expected behavior
 
 ### Environment
-Include the app version, Windows version, display scale and source or packaged launch. Remove personal information from images and logs.
+
+- Dynamic Island version and install method
+- Windows version and display scaling
+- Media player or device, if relevant
+
+Remove private details from screenshots and logs. Use the private security form for vulnerabilities.

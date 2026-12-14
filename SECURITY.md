@@ -1,5 +1,13 @@
 # Security
 
-Keep vulnerability details private. Use a private security advisory if enabled on the hosting repository. No separate reporting address was provided in the baseline.
+[Report a vulnerability privately](https://github.com/KODALIROSHAN2006/windows-dynamic-island/security/advisories/new) through GitHub. Include the affected version, Windows build, impact and minimal steps using dummy data. Keep credentials, real clipboard contents and personal screenshots out of reports.
 
-The clipboard filter is best effort. Do not submit shelf data, credentials, real screenshots of sensitive windows or unredacted media metadata. Clear the shelf, quit the app and inspect the local profile if sensitive material was copied. Use only trusted update feeds and independently verify release checksums.
+## Local data
+
+The File Shelf runs automatically. Privacy flags and pattern checks reduce accidental capture, but can miss secrets. **Do Not Disturb does not disable capture.** Quit before handling sensitive content. Use **File Shelf → Clear all** to clear the app’s cached history. If a credential was exposed, rotate it.
+
+The [user guide](docs/GUIDE.md#privacy) explains what is stored locally and which requests leave the device.
+
+## Downloads
+
+Use the [current release](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest). Compare your file with the published SHA-256 manifest. Matching checksums verify file integrity. They do not establish publisher identity. Only configure a release feed you trust.

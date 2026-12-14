@@ -1,10 +1,10 @@
-# Dynamic Island for Windows
+# Dynamic Island
 
 **A compact Windows music player, timer and file shelf that stays at the top of your screen.** Follow a song line by line, change tracks without switching windows, or drop a file onto the island for later.
 
 ![Expanded player with Night Drive artwork, synchronized lyrics, seek bar and media controls](docs/images/MediaBig.png)
 
-Version **1.2.0** · Windows x64 · Python 3.13 · PySide6 · [MIT](LICENSE) · [Verification and limits](PARITY.md)
+**Version 1** · Windows x64 · Python 3.13 · PySide6 · [MIT](LICENSE) · [Verification and limits](PARITY.md)
 
 ## Install
 
@@ -44,8 +44,12 @@ The shelf automatically saves clipboard content and screenshots locally. Read [P
 The expanded clock shows the date, weather, battery and Bluetooth audio. Select the city on **Weather** to search by name, or use Windows location. The forecast uses Celsius. Bluetooth status depends on what the active output and Windows device records expose. A disconnected headset can pause the current session and offer Resume. DND is manual. It suppresses event alerts and silences the timer while leaving its finish message visible.
 
 ![Clock with two columns of time, date, weather and charge information](docs/images/IdleBig.png)
-![Moscow weather and five hourly forecasts](docs/images/Weather.png)
-![Earbuds connection animation with charge bar](docs/images/pair.gif)
+![Vijayawada at night with a crescent moon and five hourly forecasts](docs/images/Weather.png)
+### Bluetooth connection
+
+When Windows switches to your earbuds, the pill expands to show the device name and available battery percentage. It returns to the clock or player after three seconds.
+
+![Dynamic Island expanding to show connected earbuds at 70% and returning to the clock](docs/images/pair.gif)
 
 ### Tools
 
@@ -56,7 +60,7 @@ The expanded clock shows the date, weather, battery and Bluetooth audio. Select 
 
 ![Running timer with stop, pause and remaining time](docs/images/TimerBig.png)
 
-Screenshots and GIF come from the running Qt offline preview using the tagged sample data. They demonstrate rendering independently of live device availability.
+Captured from the Qt app with sample data. The weather preview shows an evening in Vijayawada. The animation uses a simulated Bluetooth connection and the real notification renderer.
 
 ## Privacy
 

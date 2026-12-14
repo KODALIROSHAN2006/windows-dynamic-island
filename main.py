@@ -24,15 +24,20 @@ def preview(u: Island, name: str, level: int = 70, device: str = "Headphones") -
     now = time.monotonic()
     e = u.engine
     u.demo = name
-    u.cfg.place = Place(S["Moscow"], S["Russia"], 55.75, 37.62, 524901)
+    u.cfg.place = Place(S["Vijayawada"], S["India"], 16.50745, 80.6466, 1253184)
     e.forecast = dict(
         current=dict(
-            temperature_2m=12, apparent_temperature=10, weather_code=2, wind_speed_10m=3
+            temperature_2m=26,
+            apparent_temperature=28,
+            is_day=0,
+            weather_code=0,
+            wind_speed_10m=3,
         ),
         hourly=dict(
-            time=[f"2026-01-01T{h}:00" for h in range(13, 19)],
-            temperature_2m=[12, 13, 12, 11, 11, 10],
-            weather_code=[2, 2, 3, 3, 2, 0],
+            time=[f"2026-01-01T{h}:00" for h in range(18, 24)],
+            temperature_2m=[26, 26, 25, 25, 24, 24],
+            weather_code=[0, 0, 1, 2, 2, 0],
+            is_day=[0] * 6,
         ),
     )
     e.media = dict(

@@ -3,7 +3,7 @@
 #endif
 [Setup]
 AppId=DynamicIslandPython
-AppName=Dynamic Island for Windows
+AppName=Dynamic Island
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\DynamicIslandPython
 PrivilegesRequired=lowest

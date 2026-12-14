@@ -1,6 +1,6 @@
 """Display copy. Media, place names, filenames and user text retain their spelling."""
 
-PRODUCT = "Dynamic Island for Windows"
+PRODUCT = "Dynamic Island"
 TITLE = "Dynamic Island"
 MENU = {
     "TimerSet": ("Timer", "hourglass"),
@@ -129,6 +129,6 @@ LABELS["Demosession"] = "Demo session"
 LABELS["Streetlightsalongtheriver"] = "Streetlights along the river"
 LABELS["Thecityrollsquietlyby"] = "The city rolls quietly by"
 LABELS["Onemoremilebeforethebridge"] = "One more mile before the bridge"
-LABELS["Moscow"] = "Moscow"
-LABELS["Russia"] = "Russia"
+LABELS["Vijayawada"] = "Vijayawada"
+LABELS["India"] = "India"
 LABELS["Startacountdowninseconds"] = "Start a countdown in seconds"

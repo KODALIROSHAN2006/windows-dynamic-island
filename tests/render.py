@@ -1,10 +1,10 @@
 import os
 import tempfile
-import time
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from PIL import Image, ImageQt
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDateTime, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
@@ -25,7 +25,9 @@ def capture(u: Island, r: float) -> Image.Image:
     return ImageQt.fromqimage(im).convert("RGBA")
 
 
-def run() -> None:
+@patch("island.screens.QDateTime")
+def run(clock: MagicMock) -> None:
+    clock.currentDateTime.return_value = QDateTime(2026, 12, 12, 18, 32, 0)
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["QT_QPA_FONTDIR"] = r"C:\Windows\Fonts"
     app = QApplication([])
@@ -77,21 +79,36 @@ def run() -> None:
         print("Views", len(SIZES), "out of bounds", errors)
         u.motion = True
         u.cfg.scale = 100
-        preview(u, "Headset", 70, "Earbuds")
+        preview(u, "Idle", 70, "Earbuds")
+        u.demo = ""
+        u.engine.media = {}
+        u.engine.headset = None
+        u.engine.notice = None
+        u.motion = False
         u.changed = 0
         u.adjust()
         frames = []
-        for i in range(35):
-            img = capture(u, 1.5)
-            canvas = Image.new("RGB", img.size, "#333333")
-            canvas.paste(img, mask=img.getchannel("A"))
+        u.motion = True
+        # Render the real notification at fixed frame times, including dismissal.
+        for i in range(105):
+            with patch("time.monotonic", return_value=100 + i * 0.04):
+                if i == 10:
+                    u.engine.pair("Earbuds", ("Earbuds", 70))
+                u.tick()
+                img = capture(u, 1.5)
+            canvas = Image.new("RGB", (516, 124), "#242428")
+            canvas.paste(
+                img,
+                ((516 - img.width) // 2, (124 - img.height) // 2),
+                img.getchannel("A"),
+            )
             frames.append(canvas)
-            time.sleep(0.032)
+
         frames[0].save(
             out / "pair.gif",
             save_all=True,
             append_images=frames[1:],
-            duration=36,
+            duration=40,
             loop=0,
         )
         u.shutdown()

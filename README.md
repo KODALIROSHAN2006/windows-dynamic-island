@@ -1,12 +1,12 @@
-# Dynamic Island
+# DynamicIslandPython
 
 Control music, follow synced lyrics and drop files for later, all from a small pill at the top of your Windows desktop.
 
-[![Windows build](https://github.com/KODALIROSHAN2006/windows-dynamic-island/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/KODALIROSHAN2006/windows-dynamic-island/actions/workflows/windows.yml) &nbsp; [Version 1 · v1.2.1](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest) &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; [MIT](LICENSE)
+[![Windows build](https://github.com/KODALIROSHAN2006/windows-dynamic-island/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/KODALIROSHAN2006/windows-dynamic-island/actions/workflows/windows.yml) &nbsp; [v1.0](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/latest) &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; [MIT](LICENSE)
 
-**[Download the Windows installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/DynamicIslandPython-1.2.1-windows-x64-setup.exe)** · [Portable ZIP](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/DynamicIslandPython-1.2.1-windows-x64-portable.zip) · [Standalone EXE](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/DynamicIslandPython.exe) · [SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.2.1/SHA256SUMS.txt)
+**[Download the Windows x64 installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0/DynamicIslandPython-v1.0-windows-x64-setup.exe)** · [Release notes and SHA-256](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/tag/v1.0)
 
-No Python installation required. **Before you launch**, the File Shelf automatically saves recent clipboard items and screenshots on your PC. [Read how it handles your data](docs/GUIDE.md#privacy).
+Python is included. The File Shelf automatically saves recent clipboard items and screenshots on your PC. [Review the privacy guide](docs/GUIDE.md#privacy) before launching.
 
 ## Now Playing
 
@@ -19,7 +19,7 @@ Click the pill to see album art, lyrics and playback controls. Drag the progress
 
 ## Get started
 
-1. Run the installer and open **Dynamic Island** from Start. For the portable edition, extract the ZIP and open `DynamicIslandPython.exe`.
+1. Quit any running copy, run the installer and open **Dynamic Island** from the Windows Start menu.
 2. Start a song in a player that supports Windows media controls. Click the pill to expand it.
 3. Right-click for the menu. Choose **Settings → Appearance** to adjust the size, top gap, equalizer and player background.
 
@@ -61,7 +61,7 @@ The island briefly shows the connected device and its charge when Windows provid
   <img src="docs/images/Weather.png" width="326" alt="Daytime forecast design preview for Vijayawada">
 </p>
 
-The Vijayawada cards are static design previews. The released layout can differ. [User guide and troubleshooting](docs/GUIDE.md) · [Release notes](CHANGELOG.md) · [Report a bug](https://github.com/KODALIROSHAN2006/windows-dynamic-island/issues/new/choose)
+The Vijayawada cards are static design previews. The released layout can differ. [User guide and troubleshooting](docs/GUIDE.md) · [Development history](CHANGELOG.md) · [Report a bug](https://github.com/KODALIROSHAN2006/windows-dynamic-island/issues/new/choose)
 
 ## Inside the project
 

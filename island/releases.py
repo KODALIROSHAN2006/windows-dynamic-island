@@ -20,6 +20,23 @@ from .weather import fetch
 ASSET = "DynamicIslandPython.exe"
 
 
+def _version(tag: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"v?([0-9]+)\.([0-9]+)(?:\.([0-9]+))?", tag)
+    if not match:
+        raise ValueError("Unsupported release version")
+    major, minor, patch = match.groups("0")
+    return int(major), int(minor), int(patch)
+
+
+def _assets(tag: str) -> tuple[str, ...]:
+    version = tag.removeprefix("v")
+    return (
+        ASSET,
+        f"DynamicIslandPython-v{version}-windows-x64-setup.exe",
+        f"DynamicIslandPython-{version}-windows-x64-setup.exe",
+    )
+
+
 def latest() -> dict[str, Any]:
     repo = os.environ.get(
         "ISLAND_RELEASE_REPO", "KODALIROSHAN2006/windows-dynamic-island"
@@ -32,18 +49,17 @@ def latest() -> dict[str, Any]:
     ):
         raise ValueError("Choose a release feed for the Python port.")
     release = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
-    tag = release.get("tag_name", "").lstrip("v")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", tag):
-        raise ValueError("Unsupported release version")
-    if tuple(map(int, tag.split("."))) <= tuple(map(int, __version__.split("."))):
+    tag = release.get("tag_name", "")
+    if _version(tag) <= _version(__version__):
         return {"current": True}
-    for asset in release.get("assets", []):
-        if asset.get("name") == ASSET and re.fullmatch(
-            r"sha256:[a-f0-9]{64}", asset.get("digest") or ""
-        ):
+    assets = {asset.get("name"): asset for asset in release.get("assets", [])}
+    for name in _assets(tag):
+        asset = assets.get(name)
+        if asset and re.fullmatch(r"sha256:[a-f0-9]{64}", asset.get("digest") or ""):
             return {
-                "tag_name": tag,
-                "notes": release.get("body", ""),
+                "tag_name": tag.removeprefix("v"),
+                "release_tag": tag,
+                "notes": release.get("body") or "",
                 "asset": asset,
                 "repo": repo,
             }
@@ -57,16 +73,24 @@ def install(info: dict[str, Any], progress: Callable[[int], None]) -> None:
     ):
         raise ValueError("Updates require the packaged application")
     asset = info["asset"]
+    tag = info["release_tag"]
+    name = asset["name"]
+    if _version(tag) <= _version(__version__) or name not in _assets(tag):
+        raise ValueError("Unexpected update version or asset")
+    if not isinstance(asset.get("size"), int) or asset["size"] <= 0:
+        raise ValueError("Unexpected download size")
     url = asset["browser_download_url"]
     parsed = urlsplit(url)
     if (
         parsed.scheme != "https"
         or parsed.netloc != "github.com"
-        or not parsed.path.startswith("/" + info["repo"] + "/releases/download/")
+        or parsed.path != f"/{info['repo']}/releases/download/{tag}/{name}"
+        or parsed.query
+        or parsed.fragment
     ):
         raise ValueError("Unexpected release URL")
     folder = Path(tempfile.mkdtemp(prefix="DynamicIslandPython-release-"))
-    staging = folder / ASSET
+    staging = folder / name
     try:
         digest = hashlib.sha256()
         count = 0
@@ -86,7 +110,14 @@ def install(info: dict[str, Any], progress: Callable[[int], None]) -> None:
         if count != asset["size"] or "sha256:" + digest.hexdigest() != asset["digest"]:
             raise ValueError("Release verification failed")
         env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
-        subprocess.Popen([str(staging), "--finish-update", sys.executable], env=env)
+        # Inno Setup installs into the existing directory and offers to relaunch.
+        # Only the standalone app supports the private replacement argument.
+        args = (
+            ["--finish-update", sys.executable]
+            if name == ASSET
+            else [f"/DIR={Path(sys.executable).parent}"]
+        )
+        subprocess.Popen([str(staging), *args], env=env)
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
         raise

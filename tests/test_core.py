@@ -362,7 +362,7 @@ class Case(unittest.TestCase):
             patch.dict(os.environ, {"ISLAND_RELEASE_REPO": "owner/project"}),
             patch.object(releases, "fetch") as fetch,
         ):
-            fetch.return_value = {"tag_name": "v1.1.0"}
+            fetch.return_value = {"tag_name": "v1.0.0"}
             self.assertTrue(releases.latest()["current"])
             fetch.return_value = {
                 "tag_name": "v1.2.2",

@@ -51,6 +51,8 @@ from .model import Place, Settings, Timer
 from .shelf import OWN, Item, Shelf
 from .strings import LABELS as S
 from .strings import OPTIONS, TITLE
+from .study import Planner
+from .tools import Tools
 
 F = Qt.WindowType
 BUTTON = Qt.MouseButton
@@ -139,8 +141,20 @@ class Island(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
+        from .model import profile_root
+
+        source = root / "preferences.json"
+        root = profile_root(root)
         self.path = root / "preferences.json"
-        self.cfg = Settings.load(self.path)
+        self.cfg = Settings.load(self.path if self.path.exists() else source)
+        t.apply(self.cfg.light)
+        self.planner = Planner(root / "planner.json")
+        self.workspace: Tools | None = None
+        self.focus_phase = ""
+        self.reminders = QTimer(self, interval=15000)
+        self.reminders.timeout.connect(self.remind)
+        if live:
+            self.reminders.start()
         self.engine = Engine(self.cfg, live)
         self.shelf = Shelf(root, live)
         self.shelf.changed.connect(self.refresh_cards)
@@ -412,6 +426,25 @@ class Island(QWidget):
         except OSError:
             self.engine.toast("Notice", S["Saving"])
 
+    def remind(self) -> None:
+        if self.cfg.dnd or self.engine.notice or self.finished:
+            return
+        try:
+            titles = self.planner.alert()
+        except OSError:
+            self.reminders.stop()
+            self.engine.toast("Notice", "Cannot save reminders")
+            return
+        if titles:
+            self.engine.toast(
+                "Notice",
+                "Reminder" if len(titles) == 1 else f"{len(titles)} reminders",
+                titles[0],
+                6,
+            )
+            if self.workspace:
+                self.workspace.refresh()
+
     def start_timer(self, seconds: int) -> None:
         self.alarm.stop()
         self.finished = 0
@@ -422,6 +455,12 @@ class Island(QWidget):
     def dismiss(self) -> None:
         self.alarm.stop()
         self.finished = 0.0
+        if self.focus_phase:
+            self.focus_phase = "Break" if self.focus_phase == "Work" else "Work"
+            self.start_timer(300 if self.focus_phase == "Break" else 1500)
+            if not self.cfg.dnd:
+                self.engine.toast("Notice", self.focus_phase)
+            return
         self.open_page(self.before)
         self.before = ""
 
@@ -448,6 +487,11 @@ class Island(QWidget):
             return
         if key == "Back":
             self.back()
+        elif key == "Tools":
+            self.close_page()
+            if self.workspace is None:
+                self.workspace = Tools(self)
+            self.workspace.present()
         elif key == "Quit":
             self.close()
         elif key == "dnd":
@@ -470,6 +514,7 @@ class Island(QWidget):
         elif key == "Start":
             self.start_timer(self.minutes * 60)
         elif key == "Stop":
+            self.focus_phase = ""
             self.timer.stop()
             self.close_page()
         elif key.startswith("minute:"):
@@ -750,6 +795,15 @@ class Island(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         k = event.key()
+        if (
+            not self.finished
+            and k == KEY.Key_K
+            and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+        ):
+            self.action("Tools")
+            if self.workspace:
+                self.workspace.focus_search()
+            return
         if self.finished:
             if k in (KEY.Key_Return, KEY.Key_Enter, KEY.Key_Space, KEY.Key_Escape):
                 self.dismiss()
@@ -867,6 +921,8 @@ class Island(QWidget):
         if self.closed:
             return
         self.closed = True
+        if self.workspace:
+            self.workspace.close()
         self.input.removeEventFilter(self)
         self.hide()
         for timer in self.findChildren(QTimer):

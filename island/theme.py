@@ -31,6 +31,71 @@ RADIUS = 28
 INSET = 8
 
 
+KNOB = WHITE
+_DARK = (
+    BLACK,
+    WHITE,
+    SECOND,
+    TERTIARY,
+    FILL,
+    PRESS,
+    CARD,
+    TRACK,
+    DEEP,
+    BLUE,
+    DANGER,
+    AMBER,
+    HOT,
+)
+_LIGHT = (
+    "#F8F8FA",
+    "#151518",
+    "#484850",
+    "#555560",
+    "#10000000",
+    "#22000000",
+    "#E8E8EE",
+    "#AAAAAF",
+    "#DBEEFF",
+    "#005DBF",
+    "#B61A19",
+    "#945400",
+    "#AC3218",
+)
+
+
+def apply(light: bool) -> None:
+    global \
+        BLACK, \
+        WHITE, \
+        SECOND, \
+        TERTIARY, \
+        FILL, \
+        PRESS, \
+        CARD, \
+        TRACK, \
+        DEEP, \
+        BLUE, \
+        DANGER, \
+        AMBER, \
+        HOT
+    (
+        BLACK,
+        WHITE,
+        SECOND,
+        TERTIARY,
+        FILL,
+        PRESS,
+        CARD,
+        TRACK,
+        DEEP,
+        BLUE,
+        DANGER,
+        AMBER,
+        HOT,
+    ) = _LIGHT if light else _DARK
+
+
 def heat(seconds: float) -> str:
     t = max(0.0, min(1.0, 1 - seconds / 10))
     a, b = QColor(AMBER), QColor(HOT)

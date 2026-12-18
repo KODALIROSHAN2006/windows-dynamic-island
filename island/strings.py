@@ -1,12 +1,13 @@
 """Display copy. Media, place names, filenames and user text retain their spelling."""
 
-PRODUCT = "Dynamic Island"
-TITLE = "Dynamic Island"
+PRODUCT = "Windows Dynamic Island"
+TITLE = "Windows Dynamic Island"
 MENU = {
     "TimerSet": ("Timer", "hourglass"),
     "Shelf": ("File Shelf", "layers"),
     "Weather": ("Weather", "cloud-sun"),
     "Qr": ("Screen QR Code", "scan-line"),
+    "Tools": ("Workspace", "folder-open"),
     "Settings": ("Settings", "sliders-horizontal"),
     "Quit": ("Quit Island", "log-out"),
 }

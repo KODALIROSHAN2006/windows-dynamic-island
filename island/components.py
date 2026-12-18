@@ -35,11 +35,11 @@ class Surface:
         self.hits: list[Target] = []
 
     def box(
-        self, x: float, y: float, w: float, h: float, color: str = t.FILL, r: float = 12
+        self, x: float, y: float, w: float, h: float, color: str = "", r: float = 12
     ) -> None:
         if w <= 0 or h <= 0:
             return
-        self.p.setBrush(QColor(color))
+        self.p.setBrush(QColor(color or t.FILL))
         self.p.setPen(Qt.PenStyle.NoPen)
         self.p.drawRoundedRect(QRectF(x, y, w, h), r, r)
 
@@ -65,10 +65,10 @@ class Surface:
         x: float,
         y: float,
         size: float = 20,
-        color: str = t.WHITE,
+        color: str = "",
         weather: bool = False,
     ) -> None:
-        art.icon(name, color, weather).render(
+        art.icon(name, color or t.WHITE, weather).render(
             self.p, QRectF(x - size / 2, y - size / 2, size, size)
         )
 
@@ -89,7 +89,7 @@ class Surface:
         w: float,
         h: float,
         size: int = 14,
-        color: str = t.WHITE,
+        color: str = "",
         align: str = "center",
         bold: bool = True,
         fit: bool = False,
@@ -100,7 +100,7 @@ class Surface:
             font = self.font(size, bold)
         ink = QFontMetricsF(font).elidedText(label, Qt.TextElideMode.ElideRight, w)
         self.p.setFont(font)
-        self.p.setPen(QColor(color))
+        self.p.setPen(QColor(color or t.WHITE))
         pos = {
             "left": Qt.AlignmentFlag.AlignLeft,
             "center": Qt.AlignmentFlag.AlignHCenter,
@@ -168,7 +168,7 @@ class Toggle:
         c.box(x, y, 51, 31, t.ON if on else t.PRESS, 16)
         offset = c.u.toggle_value
         c.box(x + 2 + 20 * offset, y + 3, 27, 27, t.SHADE, 14)
-        c.box(x + 2 + 20 * offset, y + 2, 27, 27, t.WHITE, 14)
+        c.box(x + 2 + 20 * offset, y + 2, 27, 27, t.KNOB, 14)
 
 
 class MenuRow:
@@ -225,7 +225,7 @@ class Slider:
         c.box(x, y - 2, length, 4, t.BLUE, 2)
         r = 8 if active else 7
         c.box(x + length - r, y - r + 1, r * 2, r * 2, t.SHADE, r)
-        c.box(x + length - r, y - r, r * 2, r * 2, t.WHITE, r)
+        c.box(x + length - r, y - r, r * 2, r * 2, t.KNOB, r)
 
 
 class Picker:

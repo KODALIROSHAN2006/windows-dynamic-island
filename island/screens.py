@@ -16,7 +16,7 @@ from .strings import MENU, OPTIONS, SKY, TITLE
 SIZES = {
     "Idle": (126, 36),
     "IdleBig": (338, 136),
-    "Menu": (314, 330),
+    "Menu": (314, 376),
     "Settings": (362, 238),
     "Look": (366, 284),
     "Shelf": (388, 238),

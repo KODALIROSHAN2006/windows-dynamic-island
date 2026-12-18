@@ -156,7 +156,8 @@ class Shelf(QObject):
                 break
             except (ValueError, KeyError, OSError, TypeError):
                 continue
-        self.cleanup()
+        if self.items:
+            self.cleanup()
         self.watcher = QFileSystemWatcher(self)
         self.delay = QTimer(self, interval=350, singleShot=True)
         self.delay.timeout.connect(self.scan)

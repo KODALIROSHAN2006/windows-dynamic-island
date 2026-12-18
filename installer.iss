@@ -3,7 +3,7 @@
 #endif
 [Setup]
 AppId=DynamicIslandPython
-AppName=Dynamic Island
+AppName=Windows Dynamic Island
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\DynamicIslandPython
 PrivilegesRequired=lowest
@@ -27,4 +27,4 @@ Source: "COPYING-GPL-3.0.txt"; DestDir: "{app}"
 Name: "{userprograms}\Dynamic Island"; Filename: "{app}\DynamicIslandPython.exe"
 
 [Run]
-Filename: "{app}\DynamicIslandPython.exe"; Description: "Launch Dynamic Island"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\DynamicIslandPython.exe"; Description: "Launch Windows Dynamic Island"; Flags: nowait postinstall skipifsilent

@@ -31,6 +31,26 @@ class Policy:
 FIXED = Policy()
 
 
+def profile_root(root: Path) -> Path:
+    """Keep development profiles and incompatible shelf caches intact."""
+    separate = root / "windows-island"
+    if separate.exists():
+        return separate
+    try:
+        prefs = root / "preferences.json"
+        if prefs.exists() and json.loads(prefs.read_bytes()).get("version", 2) != 2:
+            return separate
+        for name in ("shelf.json", "shelf.json.bak"):
+            index = root / name
+            if index.exists():
+                data = json.loads(index.read_bytes())
+                if data.get("version") != 1 or "mtime" not in data:
+                    return separate
+    except (OSError, ValueError, AttributeError):
+        return separate
+    return root
+
+
 def atomic(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
@@ -50,6 +70,7 @@ class Settings:
     seek_hover: str = "Magnifier"
     transition: str = "Wave"
     background: str = "Glow"
+    light: bool = False
     dnd: bool = False
     place: Place | None = None
 
@@ -58,6 +79,16 @@ class Settings:
         cfg = cls()
         try:
             data = json.loads(path.read_bytes())
+            if not isinstance(data, dict):
+                return cfg
+            if isinstance(data.get("progress"), str):
+                parts = data["progress"].split(" · ")
+                if (
+                    len(parts) == 2
+                    and parts[0] in ("Continuous", "Lyrics")
+                    and parts[1] in ("Magnifier", "Lift", "Wave")
+                ):
+                    data["seek"], data["seek_hover"] = parts
             for f in fields(cls):
                 value = data.get(f.name)
                 if f.name == "place" and isinstance(value, dict):

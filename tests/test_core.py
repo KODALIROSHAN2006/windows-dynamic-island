@@ -415,9 +415,9 @@ class Case(unittest.TestCase):
         u.grab()
         self.assertEqual(
             [hit.key for hit in u.hits],
-            ["TimerSet", "Shelf", "Weather", "Qr", "Settings", "Quit"],
+            ["TimerSet", "Shelf", "Weather", "Qr", "Tools", "Settings", "Quit"],
         )
-        for _ in range(5):
+        for _ in range(6):
             QTest.keyClick(u, Qt.Key.Key_Down)
         QTest.keyClick(u, Qt.Key.Key_Return)
         self.assertEqual(u.view, "Settings")
@@ -430,3 +430,29 @@ class Case(unittest.TestCase):
         self.assertEqual(u.view, "Picker")
         QTest.keyClick(u, Qt.Key.Key_Escape)
         self.assertEqual(u.view, "Settings")
+
+    def test_workspace(self) -> None:
+        u = self.widget()
+        u.action("Tools")
+        panel = u.workspace
+        assert panel is not None
+        panel.title.setText("Practice")
+        panel.add()
+        panel.query.setText("practice")
+        self.assertEqual(panel.results.count(), 1)
+        panel.results.setCurrentRow(0)
+        panel.activate()
+        self.assertTrue(u.planner.entries[0].done)
+        panel.light.setChecked(True)
+        self.assertTrue(Settings.load(u.path).light)
+        panel.light.setChecked(False)
+        panel.tabs.setCurrentIndex(3)
+        panel.sample()
+        self.assertIn("CPU", panel.stats.text())
+        panel.pomodoro()
+        self.assertFalse(panel.monitor.isActive())
+        self.assertEqual(u.timer.total, 1500)
+        u.dismiss()
+        self.assertEqual(u.timer.total, 300)
+        u.action("Stop")
+        self.assertFalse(u.focus_phase)

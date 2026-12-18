@@ -1,4 +1,4 @@
-# DynamicIslandPython v1.0 verification
+# Windows Dynamic Island verification
 
 These results describe tests performed during development. Offline previews exercise rendering with sample data. The remaining hardware checks are listed below.
 
@@ -15,7 +15,7 @@ These results describe tests performed during development. Offline previews exer
 | Volume, Brightness, Audio | System endpoint on wheel and Quick, player session on player slider. WMI on supported panels. | Real read-only volume and brightness probes. Mocked clamp and mute. WMI input parameters validated without changing hardware. |
 | Headset, Disconnected | Present-device match against output even without charge, live battery row, original procedural device motion and disconnect pause/Resume. | Active device matched on Windows. Injected connect, charge update, two misses, pause and DND verified. No physical reconnect or pixel comparison with the tag. |
 | Charge, Focus, Network, privacy dots | Network and VPN, thresholds, plug events, once-per-session full battery, manual DND and microphone/camera-use indicators. | Battery sequence tested with fixtures. Native connectivity read. Real state transitions pending. |
-| Updates | [Check for updates](GUIDE.md#install-and-update) | The updater extracted from the packaged app recognized v1.0 as current. A simulated older client downloaded the published installer and verified its size and SHA-256. Setup launch was intercepted. Installation and restart remain unverified. |
+| Updates | [Check for updates](GUIDE.md#install-and-update) | The updater extracted from the packaged app recognized v1.0 as current. A simulated older client downloaded the published installer and verified its size and SHA-256. The verified public installer ran on Windows. With an isolated preference copy, Software update showed Up to date before and after an app restart. The original preferences hash was unchanged. A future version-to-version wizard handoff remains untested. |
 
 ## Measurement notes
 
@@ -31,3 +31,11 @@ These results describe tests performed during development. Offline previews exer
 3. Test volume, mute and WMI changes against Windows. Scan a QR on each screen. Check weather, location access and connectivity alerts.
 4. Use Explorer drag both ways, Win+Shift+S, PrintScreen, copied files and images, and a privacy-marked dummy clipboard value. Restart, suspend and resume. Check shelf count and the timer sound.
 5. Test a manual upgrade, including preference retention, before distributing another installer.
+
+## Workspace checks
+
+The Python development build was checked on Windows x64. The 27-test suite covers the existing controls plus planner persistence, corrupt-file protection, calendar parsing, reminder deduplication, search, theme persistence, timer phases and profile selection. The Gemini transport test supplies controlled success, timeout and authorization responses. Live model access requires a user key.
+
+The offscreen renderer checked 28 island states. Workspace was rendered separately with Qt in both themes. A local sample of 100 offscreen menu grabs averaged 3.77 ms each with a 94 MB process working set. This includes Python and the test harness. It does not measure production idle CPU, mixed-monitor behavior or long-term memory growth.
+
+The Study tab uses single entries rather than recurring classes. Search is local word matching. CPU and memory use system-wide readings. The browser mock activity feed, sample weather, remote AI relay, duplicated clipboard history and extra recording integration are excluded. The Windows app continues to rely on real devices for brightness, playback and battery readings.

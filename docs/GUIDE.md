@@ -1,4 +1,4 @@
-# DynamicIslandPython user guide
+# Windows Dynamic Island user guide
 
 [Download the v1.0 Windows x64 installer](https://github.com/KODALIROSHAN2006/windows-dynamic-island/releases/download/v1.0/DynamicIslandPython-v1.0-windows-x64-setup.exe). Python is included. The Start menu shortcut is named **Dynamic Island**.
 
@@ -91,3 +91,32 @@ The app reads Windows playback, output, battery, connectivity and device-use sta
 | Weather unavailable | Check connectivity and select a city manually if Windows location is disabled. |
 
 [Back to the project](../README.md) · [Known limitations](VERIFICATION.md)
+
+## Workspace
+
+These instructions apply to source builds after the public v1.0 installer. Quit any other Python island before starting a build. Windows allows one instance per session.
+
+- **Study** — Pick a category, type a title or short note and press Enter. Double-click an entry to mark it complete or reopen it. Use Remove to delete it. Ctrl+F focuses the local search box. Multiple words match across category, date and title. Shelf matches include cached filenames and text. Double-click a shelf match to copy it.
+- **Alerts** — Choose a local date and time. The app checks every 15 seconds while running. DND defers due alerts. After reopening the app, overdue alerts are grouped into one notice. This does not wake the computer or create Windows scheduled tasks.
+- **Calendar** — Import a UTF-8 .ics file up to 2 MB. The importer handles one-time local, UTC and all-day events. It rejects recurrence rules and named start time zones. Only the title and start are imported. There is no calendar account sync. Review past events before importing because they can trigger overdue alerts.
+- **Focus** — Start Pomodoro when no timer is running. Dismissing an alarm starts the next phase, alternating 25 minutes of work with a five-minute break. The alarm also dismisses after 60 seconds. Stop the timer to leave the cycle. Closing the app ends the session.
+- **System** — CPU and available memory refresh every two seconds while this tab is visible. Light appearance changes the island and Workspace. Windows may style native dialogs separately.
+
+### Gemini setup
+
+Create a key in [Google AI Studio](https://aistudio.google.com/apikey). Review Google's usage terms and quota. Launch from the project directory in PowerShell. This prompt masks the key and keeps its value out of shell history.
+
+```powershell
+$credential = Read-Host "Gemini API key" -AsSecureString
+$env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new("", $credential).Password
+try { .\.venv\Scripts\python.exe main.py }
+finally { Remove-Item Env:GEMINI_API_KEY; Remove-Variable credential }
+```
+
+Select **Workspace → Gemini** and submit one question. The client sends the question directly to Google. It does not attach the planner, clipboard or previous turns. Responses appear as plain text. The app does not persist the key or conversation. The process environment is visible to processes with sufficient access. Avoid secrets in prompts.
+
+If the default model is unavailable, set `$env:GEMINI_MODEL` to a supported Gemini model ID before launch. Check the key and model on 403 or 404. For repeated timeouts or rate limits, check connectivity and quota. Each request uses a 15-second socket timeout and at most one retry for temporary failures.
+
+### Data protection
+
+The local planner lives in `planner.json` alongside preferences. These files are unencrypted. Back up the entire profile before switching builds. The development build isolates incompatible preference or shelf formats under `%LOCALAPPDATA%\DynamicIslandPython\windows-island` and reads compatible preferences on first launch. It does not merge the other build's shelf. **Do not open the public v1.0 app on a development profile with an incompatible shelf.** The released cleanup routine can remove cache folders it cannot identify.

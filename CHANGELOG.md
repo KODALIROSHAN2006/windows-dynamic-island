@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added a searchable Study planner, calendar import, due alerts, Pomodoro cycles, local resource readings and light appearance.
+- Added optional single-question Gemini access through the desktop process.
+- Isolated incompatible development profiles to protect File Shelf caches. Kept the existing executable name, release feed and Windows installer ID.
+
 ## 1.0
 
 **Installer refresh** — The current download uses [source fa8c7fe](https://github.com/KODALIROSHAN2006/windows-dynamic-island/commit/fa8c7fe87b9053a86e2d075a6b2eb22cda2a536f). The original tag is unchanged. The refreshed build identifies itself as 1.0, accepts two-part release tags and verifies Windows installers before launching setup.

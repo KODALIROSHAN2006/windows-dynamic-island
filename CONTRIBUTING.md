@@ -1,4 +1,4 @@
-# Contributing to Dynamic Island
+# Contributing to Windows Dynamic Island
 
 Start with a small, reproducible change. For a UI change, include before and after captures with sample content. Keep interface copy in `island/strings.py` and color tokens in `island/theme.py`.
 

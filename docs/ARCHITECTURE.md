@@ -1,4 +1,4 @@
-# How Dynamic Island works
+# How Windows Dynamic Island works
 
 Dynamic Island runs in a single Windows process. Qt owns the overlay, input and rendering. Windows and network calls that may block run on workers.
 
@@ -35,3 +35,14 @@ The player uses the metadata and transport controls that the active Windows sess
 The shelf trades disk use for a reliable copy of each item. A ten-item cap limits history, while the per-file limit is 50 MiB. Text is capped at 20,000 characters. Read the [privacy guide](GUIDE.md#privacy) before using it with sensitive content.
 
 [Verification and limitations](VERIFICATION.md) · [Contributing](../CONTRIBUTING.md)
+
+## Workspace integration
+
+The uploaded archive contained a browser demonstration, an Express relay and a parallel Python application. The Windows build retains one Qt process and one implementation each for media, system devices, timer, shelf and updates. The browser's synthetic activity feed, sample study content and browser storage are excluded. The archive's separate updater, OBS client and hosted relay are excluded as well. This keeps the Windows installer independent of Node, server deployment and third-party relay availability.
+
+- [Tools](../island/tools.py) constructs the panel only when opened. Closing it stops system sampling. Search uses the existing shelf transfer method and never opens shell commands.
+- [Planner](../island/study.py) adapts the archive's study categories and iCalendar parsing. Tasks, classes, single-line notes and deadlines share one local entry type. Writes use the existing atomic replacement helper. Corrupt files stay read-only.
+- [Gemini](../island/gemini.py) runs in the existing worker pool. The endpoint host is fixed, redirects are refused and the API key travels in a request header. No frontend bundle or external relay receives credentials.
+- [Window](../island/window.py) owns reminders, theme changes and focus phases. The normal timer and alarm handle the countdown, pause, stop and dismissal. [Profile selection](../island/model.py) occurs before shelf cleanup.
+
+The development build keeps the existing executable, shortcut and installer identifiers for compatibility. No new third-party runtime dependencies are required.

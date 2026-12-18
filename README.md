@@ -1,4 +1,4 @@
-# DynamicIslandPython
+# Windows Dynamic Island
 
 Control music, follow synced lyrics and drop files for later, all from a small pill at the top of your Windows desktop.
 
@@ -13,6 +13,17 @@ Installer SHA-256 · `9874c8d1d187f96b73f8e195fd6d6446bdab0b06194863ad81cebd8249
 [Verify the installer](docs/GUIDE.md#verify-your-download) before running it.
 
 > **Privacy** — File Shelf automatically saves recent clipboard items and screenshots on your PC. [See what it stores and how to clear it](docs/GUIDE.md#privacy).
+
+## Workspace in the development build
+
+Right-click the island and choose **Workspace**, or press **Ctrl+K** while the island has focus. Search your notes and File Shelf together, schedule a reminder or start a 25-minute focus session. The System tab shows live CPU and memory use and switches between light and dark.
+
+<p align="center">
+  <img src="docs/images/workspace.png" width="46%" alt="Study planner in dark mode">
+  <img src="docs/images/light.png" width="46%" alt="Study planner in light mode">
+</p>
+
+These are Qt renders from the current source. The **v1.0 installer** above predates Workspace. Follow the [source setup](CONTRIBUTING.md#build-from-source) to try it. [Workspace and Gemini guide](docs/GUIDE.md#workspace) covers storage, shortcuts and optional API access.
 
 ## Now Playing
 
